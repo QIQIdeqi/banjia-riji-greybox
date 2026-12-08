@@ -218,17 +218,17 @@
     camera.transform.position = new Laya.Vector3(-0.76, 9.4, 9.88);
     camera.transform.lookAt(new Laya.Vector3(0.38, 0.9, 0.6), new Laya.Vector3(0, 1, 0));
     scene.ambientMode = Laya.AmbientMode.SolidColor;
-    scene.ambientColor = new Laya.Color(0.62, 0.59, 0.57);
+    scene.ambientColor = new Laya.Color(0.48, 0.457, 0.441);
     const lightNode = new Laya.Sprite3D("dirLight");
     const light = lightNode.addComponent(Laya.DirectionLightCom);
-    light.color = new Laya.Color(1, 0.98, 0.94);
-    light.intensity = 1;
+    light.color = new Laya.Color(1, 0.96, 0.88);
+    light.intensity = 1.15;
     lightNode.transform.localRotationEuler = new Laya.Vector3(-50, 30, 0);
     scene.addChild(lightNode);
     const fillNode = new Laya.Sprite3D("fillLight");
     const fill = fillNode.addComponent(Laya.DirectionLightCom);
-    fill.color = new Laya.Color(0.8, 0.85, 1);
-    fill.intensity = 0.45;
+    fill.color = new Laya.Color(0.75, 0.82, 1);
+    fill.intensity = 0.55;
     fillNode.transform.localRotationEuler = new Laya.Vector3(-30, -140, 0);
     scene.addChild(fillNode);
     const roomRoot = new Laya.Sprite3D("room");
@@ -480,6 +480,14 @@
       const rgb = COLOR_RGB[color] || [0.6, 0.6, 0.6];
       return new Laya.Color(Math.min(1, rgb[0] * k), Math.min(1, rgb[1] * k), Math.min(1, rgb[2] * k), 1);
     }
+    const SAT_NUDGE = { 红: 0.04, 蓝: 0.04 };
+    function satPush(r, g, b, d) {
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const l = (mx + mn) / 2;
+      const s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+      const f = s > 0 ? Math.min(1, s + d) / s : 1;
+      return [l + (r - l) * f, l + (g - l) * f, l + (b - l) * f];
+    }
     const SHINE = { 红: 0.05, 黄: 0.12, 绿: 0.3, 蓝: 0.6 };
     function lit(r, g, b, shininess, spec = 0.25) {
       const m = new Laya.BlinnPhongMaterial();
@@ -491,6 +499,13 @@
     function mat(color, k) {
       var _a;
       const c = tint(color, k);
+      const sat = SAT_NUDGE[color];
+      if (sat) {
+        const [r, g, b] = satPush(c.r, c.g, c.b, sat);
+        c.r = r;
+        c.g = g;
+        c.b = b;
+      }
       const sh = (_a = SHINE[color]) != null ? _a : 0.2;
       return lit(c.r, c.g, c.b, sh, sh > 0.4 ? 0.5 : 0.2);
     }
@@ -530,7 +545,15 @@
       const main = mat(color, k);
       const dark = mat(color, k * 0.7);
       const light2 = mat(color, Math.min(1.2, k * 1.15));
-      if (freeTop) addColorOutline(root, color);
+      if (freeTop) {
+        addColorOutline(root, color);
+        const blob = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(CELL * 0.95 / 2 / 1.05, 4e-3, 20));
+        const bm = glowMat(0.15, 0.1, 0.08);
+        bm.albedoColor = new Laya.Color(0.4, 0.29, 0.22, 1);
+        blob.meshRenderer.sharedMaterial = bm;
+        blob.transform.localPosition = new Laya.Vector3(0, 0.019, 0);
+        root.addChild(blob);
+      }
       switch (color) {
         case "红": {
           boxPart(root, 0.78, 0.18, 0.48, 0, 0.2, 0.06, dark);
@@ -656,26 +679,27 @@
     }
     function addColorOutline(root, color) {
       const rgb = COLOR_RGB[color] || [1, 1, 1];
+      const W2 = 1.12;
       const o = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
       switch (color) {
         case "红":
-          spherePart(root, 0.32, 0, 0.32, 0.08, o, 1.7, 0.6, 1.2);
-          spherePart(root, 0.3, 0, 0.52, -0.18, o, 1.7, 0.75, 0.65);
-          spherePart(root, 0.2, -0.4, 0.38, 0.05, o, 0.95, 1.05, 1.2);
-          spherePart(root, 0.2, 0.4, 0.38, 0.05, o, 0.95, 1.05, 1.2);
+          spherePart(root, 0.32, 0, 0.32, 0.08, o, 1.7 * W2, 0.6, 1.2 * W2);
+          spherePart(root, 0.3, 0, 0.52, -0.18, o, 1.7 * W2, 0.75, 0.65 * W2);
+          spherePart(root, 0.2, -0.4, 0.38, 0.05, o, 0.95 * W2, 1.05, 1.2 * W2);
+          spherePart(root, 0.2, 0.4, 0.38, 0.05, o, 0.95 * W2, 1.05, 1.2 * W2);
           break;
         case "黄":
-          boxPart(root, 0.88, 0.58, 0.88, 0, 0.3, 0, o);
+          boxPart(root, 0.88 * W2, 0.58, 0.88 * W2, 0, 0.3, 0, o);
           break;
         case "蓝":
-          cylPart(root, 0.3, 0.08, 0, 0.03, 0, o, 10);
-          spherePart(root, 0.32, 0, 0.72, 0, o, 1.25, 0.85, 1.25);
+          cylPart(root, 0.3 * W2, 0.08, 0, 0.03, 0, o, 10);
+          spherePart(root, 0.32, 0, 0.72, 0, o, 1.25 * W2, 0.85, 1.25 * W2);
           break;
         case "绿":
-          boxPart(root, 0.88, 0.62, 0.68, 0, 0.32, 0, o);
+          boxPart(root, 0.88 * W2, 0.62, 0.68 * W2, 0, 0.32, 0, o);
           break;
         default:
-          cylPart(root, 0.4, 0.5, 0, 0.25, 0, o, 10);
+          cylPart(root, 0.4 * W2, 0.5, 0, 0.25, 0, o, 10);
           break;
       }
       const ring = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
