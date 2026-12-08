@@ -1144,18 +1144,28 @@
         return;
       }
       rem.sort((u, v) => v.bi - u.bi);
+      const g = animGen;
       let i = 0;
-      const next = () => {
+      let active = 0;
+      const pull = (m) => {
+        if (g !== animGen) return;
         if (i >= rem.length) {
-          done();
+          if (--active === 0) done();
           return;
         }
-        const r = rem[i++];
-        const slot = Math.min(4, bayIdx + (i - 1));
+        const idx = i++;
+        const r = rem[idx];
         heldMeshes.add(r.mesh);
-        carryOne(r.mesh, r.si, slot, next, moverIdx);
+        carryOne(r.mesh, r.si, Math.min(4, bayIdx + idx), () => pull(m), m);
       };
-      next();
+      active = 1;
+      pull(moverIdx);
+      const helper = rem.length > 1 ? idleMover() : -1;
+      if (helper >= 0) {
+        crewBusyFlags[helper] = true;
+        active++;
+        pull(helper);
+      }
     }
     function spawnClearFx(si) {
       const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
