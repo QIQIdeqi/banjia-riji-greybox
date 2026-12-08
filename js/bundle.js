@@ -279,16 +279,16 @@
       roomLabel.width = w;
       roomLabel.y = roomTop - 28;
       roomLayer.addChild(roomLabel);
-      const tops = new Set(freeTops(state));
+      const floorY = roomTop + 6 * (blockH + 6);
       stacks.forEach((stack, si) => {
         const x = 20 + si * (stackW + 12) + (w - 40 - n * (stackW + 12) + 12) / 2;
         stack.forEach((c, bi) => {
           const isTop = bi === stack.length - 1;
-          const y = roomTop + (6 - bi) * (blockH + 6);
+          const y = floorY - bi * (blockH + 6);
           const blk = makeBlock(c, stackW, blockH, c, !isTop);
           blk.x = x;
           blk.y = y;
-          if (isTop && tops.has(c)) {
+          if (isTop) {
             blk.graphics.drawRect(0, 0, stackW, blockH, null, "#ffffff", 4);
           }
           roomLayer.addChild(blk);
