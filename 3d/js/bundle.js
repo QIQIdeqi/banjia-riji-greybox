@@ -215,6 +215,8 @@
     fillNode.transform.localRotationEuler = new Laya.Vector3(-30, -140, 0);
     scene.addChild(fillNode);
     const roomRoot = new Laya.Sprite3D("room");
+    const ROOM_SHIFT = new Laya.Vector3(0.476, 0, 0.058);
+    roomRoot.transform.localPosition = ROOM_SHIFT;
     scene.addChild(roomRoot);
     const truckRoot = new Laya.Sprite3D("truck");
     scene.addChild(truckRoot);
@@ -622,9 +624,9 @@
     function stackWorldPos(si, n) {
       var _a;
       const p = (_a = STACK_POS[levelIndex]) == null ? void 0 : _a[si];
-      if (p) return { x: p[0], z: p[1] };
+      if (p) return { x: p[0] + ROOM_SHIFT.x, z: p[1] + ROOM_SHIFT.z };
       const span = n * (CELL + GAP) - GAP;
-      return { x: -span / 2 + si * (CELL + GAP) + CELL / 2, z: 0 };
+      return { x: -span / 2 + si * (CELL + GAP) + CELL / 2 + ROOM_SHIFT.x, z: ROOM_SHIFT.z };
     }
     function bayWorldPos(slotIdx) {
       const bayW = 0.72;
@@ -792,7 +794,7 @@
       boxPart(roomRoot, 0.14, 2, 0.16, doorX + doorW / 2, 1, frontZ - 0.05, wallDark);
       boxPart(roomRoot, doorW, 0.14, 0.16, doorX, 2, frontZ - 0.05, wallDark);
       boxPart(roomRoot, 0.85, 0.03, 0.7, doorX, 0.01, frontZ - 0.55, matRGB(0.95, 0.95, 0.85));
-      doorPos = { x: doorX, z: frontZ - 0.45 };
+      doorPos = { x: doorX + ROOM_SHIFT.x, z: frontZ - 0.45 + ROOM_SHIFT.z };
       boxPart(roomRoot, 0.1, 2, floorD, -floorW / 2, 1, 0, wallMat);
       addDecor(floorW, floorD, doorX, wallDark);
       stacks.forEach((stack, si) => {
@@ -890,27 +892,42 @@
       const dropStand = new Laya.Vector3(bay.x, 0, 3.15);
       const mtr = mover.transform;
       crewBusy = true;
-      const worldP = mesh.transform.position.clone();
+      const worldP = mesh.destroyed ? new Laya.Vector3(pile.x, 0.3, pile.z) : mesh.transform.position.clone();
       tweenXZ(mtr, door.x, door.z, 180, () => {
         tweenXZ(mtr, pile.x, pile.z, 220, () => {
           Laya.Tween.create(mtr).to("localScaleY", 1.15).duration(90).then(() => {
             spawnPickupPuff(x, Math.max(0.3, worldP.y * 0.5), z);
-            mesh.removeSelf();
-            mover.addChild(mesh);
-            mesh.transform.localPosition = new Laya.Vector3(0.18, 0.55, 0.22);
-            mesh.transform.localScale = new Laya.Vector3(0.45, 0.45, 0.45);
+            if (!mesh.destroyed) {
+              mesh.removeSelf();
+              mover.addChild(mesh);
+            }
+            if (!mesh.destroyed) {
+              mesh.transform.localPosition = new Laya.Vector3(0.18, 0.55, 0.22);
+              mesh.transform.localScale = new Laya.Vector3(0.45, 0.45, 0.45);
+            }
             Laya.Tween.create(mtr).to("localScaleY", 1.35).duration(100).then(() => {
               tweenXZ(mtr, door.x, door.z, 200, () => {
                 tweenXZ(mtr, dropStand.x, dropStand.z, 220, () => {
-                  const handWorld = mesh.transform.position.clone();
-                  mesh.removeSelf();
-                  flyRoot.addChild(mesh);
-                  mesh.transform.position = handWorld;
+                  const handWorld = mesh.destroyed ? bay.clone() : mesh.transform.position.clone();
+                  if (!mesh.destroyed) {
+                    mesh.removeSelf();
+                    flyRoot.addChild(mesh);
+                    mesh.transform.position = handWorld;
+                  }
+                  if (mesh.destroyed) {
+                    tweenXZ(mtr, home.x, home.z, 240, () => {
+                      crewBusy = false;
+                      done();
+                    });
+                    return;
+                  }
                   const tr = mesh.transform;
                   Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", 0.26).to("localScaleY", 0.26).to("localScaleZ", 0.26).duration(160).then(() => {
                     Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", 0.2).to("localScaleY", 0.18).to("localScaleZ", 0.2).duration(80).then(() => {
-                      mesh.removeSelf();
-                      mesh.destroy();
+                      if (!mesh.destroyed) {
+                        mesh.removeSelf();
+                        mesh.destroy();
+                      }
                       tweenXZ(mtr, home.x, home.z, 240, () => {
                         mtr.localRotationEulerY = 180;
                         crewBusy = false;
@@ -974,7 +991,7 @@
       }
     }
     function onTrayClick(col) {
-      if (animating || state.status !== "playing") return;
+      if (animating || crewBusy || state.status !== "playing") return;
       const bayIdx = state.slots.findIndex((s) => s == null);
       const beforeSlots = state.slots.join(",");
       const beforeStacks = state.stacks.map((s) => s.slice());
@@ -1010,6 +1027,7 @@
           fading.forEach((si) => spawnClearFx(si));
           flashCells = [];
           Laya.timer.once(1100, null, () => {
+            if (animating || crewBusy) return;
             if (flashCells.length === 0 && fading.length) rebuildRoom(true);
           });
         }
@@ -1113,11 +1131,11 @@
         trayLayer.addChild(blk);
       });
       syncTrayIcons(state.tray, cardXs, cardW, trayY + 18, cardH);
-      btnRestart.x = w / 2 - 220;
+      btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won";
+      btnRestart.x = btnNext.visible ? w / 2 - 220 : w / 2 - 105;
       btnRestart.y = h - 100;
       btnNext.x = w / 2 + 10;
       btnNext.y = h - 100;
-      btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won";
       btnRestart.mouseEnabled = true;
       btnNext.mouseEnabled = true;
       ui.setChildIndex(btnRestart, ui.numChildren - 1);
