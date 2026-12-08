@@ -146,6 +146,14 @@
     紫: [0.608, 0.349, 0.714],
     橙: [0.902, 0.494, 0.133]
   };
+  var FURN_NAME = {
+    红: "沙发",
+    黄: "纸箱",
+    蓝: "台灯",
+    绿: "书堆",
+    紫: "盆栽",
+    橙: "筐"
+  };
   var CELL = 1;
   var GAP = 0.12;
   var FURN_TOP = { 红: 0.78, 黄: 0.7, 蓝: 0.9, 绿: 0.62, 紫: 0.72, 橙: 0.48 };
@@ -214,7 +222,7 @@
     scene.addChild(flyRoot);
     const crewRoot = new Laya.Sprite3D("crew");
     scene.addChild(crewRoot);
-    let doorPos = { x: 1.2, z: -1.2 };
+    let doorPos = { x: 0.4, z: 2.05 };
     let crewBusy = false;
     const ui = new Laya.Sprite();
     ui.name = "UI";
@@ -306,46 +314,61 @@
     function drawFurnIcon(g, color, cx, cy, s) {
       const rgb = COLOR_RGB[color] || [0.6, 0.6, 0.6];
       const hex = rgbToHex(rgb);
-      const dark = rgbToHex([rgb[0] * 0.7, rgb[1] * 0.7, rgb[2] * 0.7]);
+      const dark = rgbToHex([rgb[0] * 0.65, rgb[1] * 0.65, rgb[2] * 0.65]);
+      const ink = "#141414";
       if (color === "红") {
-        g.drawRoundRect(cx - s * 0.45, cy - s * 0.05, s * 0.9, s * 0.35, 8, 8, 8, 8, hex, "#222", 1);
-        g.drawRoundRect(cx - s * 0.45, cy - s * 0.4, s * 0.9, s * 0.28, 6, 6, 6, 6, dark, "#222", 1);
-        g.drawRoundRect(cx - s * 0.5, cy - s * 0.15, s * 0.14, s * 0.4, 4, 4, 4, 4, hex, null, 0);
-        g.drawRoundRect(cx + s * 0.36, cy - s * 0.15, s * 0.14, s * 0.4, 4, 4, 4, 4, hex, null, 0);
+        g.drawRoundRect(cx - s * 0.48, cy - s * 0.08, s * 0.96, s * 0.4, 10, 10, 10, 10, hex, ink, 4);
+        g.drawRoundRect(cx - s * 0.48, cy - s * 0.42, s * 0.96, s * 0.3, 8, 8, 8, 8, dark, ink, 3);
+        g.drawRoundRect(cx - s * 0.54, cy - s * 0.18, s * 0.16, s * 0.44, 5, 5, 5, 5, hex, ink, 3);
+        g.drawRoundRect(cx + s * 0.38, cy - s * 0.18, s * 0.16, s * 0.44, 5, 5, 5, 5, hex, ink, 3);
       } else if (color === "黄") {
-        g.drawRoundRect(cx - s * 0.38, cy - s * 0.32, s * 0.76, s * 0.64, 6, 6, 6, 6, hex, "#222", 2);
-        g.drawRect(cx - s * 0.38, cy - s * 0.05, s * 0.76, s * 0.06, dark);
+        g.drawRoundRect(cx - s * 0.42, cy - s * 0.36, s * 0.84, s * 0.7, 8, 8, 8, 8, hex, ink, 4);
+        g.drawRect(cx - s * 0.42, cy - s * 0.04, s * 0.84, s * 0.08, dark);
+        g.drawRoundRect(cx - s * 0.3, cy - s * 0.48, s * 0.6, s * 0.14, 4, 4, 4, 4, dark, ink, 2);
       } else if (color === "蓝") {
-        g.drawCircle(cx, cy + s * 0.28, s * 0.18, dark);
-        g.drawRect(cx - s * 0.04, cy - s * 0.2, s * 0.08, s * 0.45, hex);
-        g.drawPoly(cx, cy - s * 0.35, [-s * 0.28, 0, s * 0.28, 0, 0, -s * 0.32], hex, "#222", 1);
+        g.drawCircle(cx, cy + s * 0.3, s * 0.2, dark, ink, 3);
+        g.drawRoundRect(cx - s * 0.06, cy - s * 0.22, s * 0.12, s * 0.48, 3, 3, 3, 3, hex, ink, 3);
+        g.drawPoly(cx, cy - s * 0.38, [-s * 0.32, 0, s * 0.32, 0, 0, -s * 0.36], hex, ink, 3);
       } else if (color === "绿") {
         for (let i = 0; i < 3; i++) {
-          g.drawRoundRect(cx - s * 0.4 + i * 2, cy - s * 0.28 + i * s * 0.22, s * 0.72, s * 0.18, 3, 3, 3, 3, i % 2 ? dark : hex, "#222", 1);
+          g.drawRoundRect(cx - s * 0.42 + i * 2, cy - s * 0.3 + i * s * 0.24, s * 0.78, s * 0.2, 4, 4, 4, 4, i % 2 ? dark : hex, ink, 3);
         }
       } else {
-        g.drawCircle(cx, cy, s * 0.32, hex, "#222", 2);
+        g.drawCircle(cx, cy, s * 0.36, hex, ink, 4);
       }
     }
     function makeBlock2D(color, w, h, count = 1, dim) {
       const sp = new Laya.Sprite();
       const hex = rgbToHex(COLOR_RGB[color] || [0.6, 0.6, 0.6]);
       const g = sp.graphics;
-      g.drawRoundRect(0, 0, w, h, 18, 18, 18, 18, "#fff8ef", dim ? "#999" : "#2c3e50", dim ? 1 : 3);
-      g.drawRoundRect(6, 6, w - 12, h - 12, 14, 14, 14, 14, hex, null, 0);
-      drawFurnIcon(g, color, w / 2, h * 0.42, Math.min(w, h) * 0.55);
+      g.drawRoundRect(0, 0, w, h, 20, 20, 20, 20, "#fffaf2", dim ? "#999" : "#141414", dim ? 2 : 4);
+      g.drawRoundRect(5, 5, w - 10, h - 10, 16, 16, 16, 16, hex, "#ffffff", 3);
+      drawFurnIcon(g, color, w / 2, h * 0.34, Math.min(w, h) * 0.82);
+      const name = new Laya.Text();
+      name.text = FURN_NAME[color] || String(color);
+      name.fontSize = Math.max(18, Math.floor(w * 0.22));
+      name.bold = true;
+      name.color = "#141414";
+      name.stroke = 4;
+      name.strokeColor = "#ffffff";
+      name.width = w;
+      name.height = 28;
+      name.align = "center";
+      name.valign = "middle";
+      name.y = h - 30;
+      sp.addChild(name);
       if (count > 1) {
-        g.drawCircle(w - 18, 18, 14, "#fff", "#222", 2);
+        g.drawCircle(w - 22, 22, 18, "#ffffff", "#141414", 3);
         const tx = new Laya.Text();
         tx.text = String(count);
-        tx.fontSize = 18;
+        tx.fontSize = 22;
         tx.bold = true;
-        tx.color = "#222";
-        tx.width = 28;
-        tx.height = 28;
+        tx.color = "#141414";
+        tx.width = 36;
+        tx.height = 36;
         tx.align = "center";
         tx.valign = "middle";
-        tx.x = w - 32;
+        tx.x = w - 40;
         tx.y = 4;
         sp.addChild(tx);
       }
@@ -588,11 +611,12 @@
       plant(left + 0.4, back + 1.55, 0.9);
       plant(right - 0.35, back + 1.5, 0.75);
       boxPart(roomRoot, 2.4, 0.02, 1.8, 0.1, 5e-3, 0.35, matRGB(0.85, 0.72, 0.62));
+      const front = floorD / 2;
       const curtain = matRGB(0.75, 0.55, 0.7);
       const curtainDark = matRGB(0.6, 0.42, 0.55);
-      boxPart(roomRoot, 0.35, 1.6, 0.06, doorX - 0.85, 1, back + 0.08, curtain);
-      boxPart(roomRoot, 0.28, 1.55, 0.05, doorX - 0.55, 0.98, back + 0.1, curtainDark);
-      boxPart(roomRoot, 0.5, 0.08, 0.08, doorX - 0.7, 1.85, back + 0.08, frameMat);
+      boxPart(roomRoot, 0.35, 1.6, 0.06, doorX - 0.95, 1, front - 0.1, curtain);
+      boxPart(roomRoot, 0.28, 1.55, 0.05, doorX - 0.65, 0.98, front - 0.12, curtainDark);
+      boxPart(roomRoot, 0.5, 0.08, 0.08, doorX - 0.8, 1.85, front - 0.1, frameMat);
       const pic = (x, w, h, inner) => {
         boxPart(roomRoot, w + 0.08, h + 0.08, 0.04, x, 1.45, back + 0.07, frameMat);
         boxPart(roomRoot, w, h, 0.02, x, 1.45, back + 0.1, inner);
@@ -663,28 +687,15 @@
       });
       const wallMat = matRGB(Math.min(1, 0.9 * boost), Math.min(1, 0.72 * boost), Math.min(1, 0.62 * boost));
       const wallDark = matRGB(Math.min(1, 0.75 * boost), Math.min(1, 0.58 * boost), Math.min(1, 0.5 * boost));
-      const doorW = 1.1;
-      const backLeftW = floorW * 0.55;
-      boxPart(roomRoot, backLeftW, 2, 0.1, -floorW / 2 + backLeftW / 2, 1, -floorD / 2, wallMat);
-      const rightW = floorW - backLeftW - doorW;
-      if (rightW > 0.2) {
-        boxPart(
-          roomRoot,
-          rightW,
-          2,
-          0.1,
-          floorW / 2 - rightW / 2,
-          1,
-          -floorD / 2,
-          wallMat
-        );
-      }
-      const doorX = -floorW / 2 + backLeftW + doorW / 2;
-      boxPart(roomRoot, 0.1, 2, 0.12, doorX - doorW / 2, 1, -floorD / 2, wallDark);
-      boxPart(roomRoot, 0.1, 2, 0.12, doorX + doorW / 2, 1, -floorD / 2, wallDark);
-      boxPart(roomRoot, doorW, 0.12, 0.12, doorX, 2, -floorD / 2, wallDark);
-      boxPart(roomRoot, 0.7, 0.03, 0.7, doorX, 0.01, -floorD / 2 + 0.7, matRGB(0.95, 0.95, 0.85));
-      doorPos = { x: doorX, z: -floorD / 2 + 0.55 };
+      const doorW = 1.35;
+      const doorX = 0.35;
+      const frontZ = floorD / 2;
+      boxPart(roomRoot, floorW, 2, 0.1, 0, 1, -floorD / 2, wallMat);
+      boxPart(roomRoot, 0.14, 2, 0.16, doorX - doorW / 2, 1, frontZ - 0.05, wallDark);
+      boxPart(roomRoot, 0.14, 2, 0.16, doorX + doorW / 2, 1, frontZ - 0.05, wallDark);
+      boxPart(roomRoot, doorW, 0.14, 0.16, doorX, 2, frontZ - 0.05, wallDark);
+      boxPart(roomRoot, 0.85, 0.03, 0.7, doorX, 0.01, frontZ - 0.55, matRGB(0.95, 0.95, 0.85));
+      doorPos = { x: doorX, z: frontZ - 0.45 };
       boxPart(roomRoot, 0.1, 2, floorD, -floorW / 2, 1, 0, wallMat);
       addDecor(floorW, floorD, doorX, wallDark);
       stacks.forEach((stack, si) => {
@@ -725,46 +736,97 @@
       boxPart(root, 0.22, 0.08, 0.22, 0, 0.8, 0, hair);
       return root;
     }
-    function ensureCrew() {
-      if (crewRoot.numChildren >= 2) {
-        return [crewRoot.getChildAt(0), crewRoot.getChildAt(1)];
+    function truckHome(side) {
+      return side === 0 ? new Laya.Vector3(-2.45, 0, 3.35) : new Laya.Vector3(2.45, 0, 3.35);
+    }
+    function faceToward(tr, x, z) {
+      tr.localRotationEulerY = Math.atan2(x - tr.localPositionX, z - tr.localPositionZ) * (180 / Math.PI);
+    }
+    function tweenXZ(tr, x, z, ms, then) {
+      faceToward(tr, x, z);
+      const tw = Laya.Tween.create(tr).to("localPositionX", x).to("localPositionZ", z).duration(ms);
+      if (then) tw.then(then);
+    }
+    function spawnPickupPuff(x, y, z) {
+      for (let i = 0; i < 6; i++) {
+        const p = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(0.16, 0.16, 0.16));
+        p.meshRenderer.sharedMaterial = glowMat(1, 1, 1);
+        const ang = i / 6 * Math.PI * 2;
+        p.transform.localPosition = new Laya.Vector3(x + Math.cos(ang) * 0.12, y + 0.2, z + Math.sin(ang) * 0.12);
+        flyRoot.addChild(p);
+        const tr = p.transform;
+        Laya.Tween.create(tr).to("localPositionX", x + Math.cos(ang) * 0.55).to("localPositionY", y + 0.55).to("localPositionZ", z + Math.sin(ang) * 0.55).to("localScaleX", 0.04).to("localScaleY", 0.04).to("localScaleZ", 0.04).duration(280).then(() => {
+          p.removeSelf();
+          p.destroy();
+        });
       }
-      clearChildren(crewRoot);
-      const a = makeMover(0.95, 0.78, 0.62);
-      const b = makeMover(0.9, 0.7, 0.55);
-      a.transform.localPosition = new Laya.Vector3(doorPos.x - 0.25, 0, doorPos.z);
-      b.transform.localPosition = new Laya.Vector3(doorPos.x + 0.25, 0, doorPos.z);
-      crewRoot.addChild(a);
-      crewRoot.addChild(b);
+    }
+    function ensureCrew() {
+      if (crewRoot.numChildren < 2) {
+        clearChildren(crewRoot);
+        const a0 = makeMover(0.95, 0.78, 0.62);
+        const b0 = makeMover(0.9, 0.7, 0.55);
+        a0.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
+        b0.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
+        crewRoot.addChild(a0);
+        crewRoot.addChild(b0);
+      }
+      const a = crewRoot.getChildAt(0);
+      const b = crewRoot.getChildAt(1);
+      if (!crewBusy) {
+        a.transform.localPosition = truckHome(0);
+        b.transform.localPosition = truckHome(1);
+        a.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
+        b.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
+      }
       return [a, b];
     }
-    function runCrewTo(si, then) {
-      const [a, b] = ensureCrew();
+    function carryOne(mesh, si, bayIdx, done) {
+      const [mover, buddy] = ensureCrew();
+      const home = truckHome(0);
+      const homeB = truckHome(1);
+      buddy.transform.localPosition = homeB;
       const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
-      const homeA = new Laya.Vector3(doorPos.x - 0.25, 0, doorPos.z);
-      const homeB = new Laya.Vector3(doorPos.x + 0.25, 0, doorPos.z);
-      const goA = new Laya.Vector3(x - 0.35, 0, z + 0.15);
-      const goB = new Laya.Vector3(x + 0.35, 0, z + 0.15);
+      const door = new Laya.Vector3(doorPos.x, 0, doorPos.z);
+      const pile = new Laya.Vector3(x - 0.2, 0, z + 0.25);
+      const bay = bayWorldPos(bayIdx);
+      const dropStand = new Laya.Vector3(bay.x, 0, 3.15);
+      const mtr = mover.transform;
       crewBusy = true;
-      const run = (m, to, back, delay, last) => {
-        Laya.timer.once(delay, null, () => {
-          const tr = m.transform;
-          Laya.Tween.create(tr).to("localPositionX", to.x).to("localPositionZ", to.z).to("localRotationEulerY", Math.atan2(to.x - tr.localPositionX, to.z - tr.localPositionZ) * (180 / Math.PI)).duration(280).then(() => {
-            Laya.Tween.create(tr).to("localScaleY", 0.9).duration(80).then(() => {
-              Laya.Tween.create(tr).to("localScaleY", 1).duration(80).then(() => {
-                Laya.Tween.create(tr).to("localPositionX", back.x).to("localPositionZ", back.z).duration(320).then(() => {
-                  if (last) {
-                    crewBusy = false;
-                    then();
-                  }
+      const worldP = mesh.transform.position.clone();
+      tweenXZ(mtr, door.x, door.z, 180, () => {
+        tweenXZ(mtr, pile.x, pile.z, 220, () => {
+          Laya.Tween.create(mtr).to("localScaleY", 1.15).duration(90).then(() => {
+            spawnPickupPuff(x, Math.max(0.3, worldP.y * 0.5), z);
+            mesh.removeSelf();
+            mover.addChild(mesh);
+            mesh.transform.localPosition = new Laya.Vector3(0.18, 0.55, 0.22);
+            mesh.transform.localScale = new Laya.Vector3(0.45, 0.45, 0.45);
+            Laya.Tween.create(mtr).to("localScaleY", 1.35).duration(100).then(() => {
+              tweenXZ(mtr, door.x, door.z, 200, () => {
+                tweenXZ(mtr, dropStand.x, dropStand.z, 220, () => {
+                  const handWorld = mesh.transform.position.clone();
+                  mesh.removeSelf();
+                  flyRoot.addChild(mesh);
+                  mesh.transform.position = handWorld;
+                  const tr = mesh.transform;
+                  Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", 0.26).to("localScaleY", 0.26).to("localScaleZ", 0.26).duration(160).then(() => {
+                    Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", 0.2).to("localScaleY", 0.18).to("localScaleZ", 0.2).duration(80).then(() => {
+                      mesh.removeSelf();
+                      mesh.destroy();
+                      tweenXZ(mtr, home.x, home.z, 240, () => {
+                        mtr.localRotationEulerY = 180;
+                        crewBusy = false;
+                        done();
+                      });
+                    });
+                  });
                 });
               });
             });
           });
         });
-      };
-      run(a, goA, homeA, 0, false);
-      run(b, goB, homeB, 40, true);
+      });
     }
     function animateRemovals(beforeStacks, beforeMeshes, bayIdx, done) {
       const rem = [];
@@ -781,40 +843,17 @@
         return;
       }
       rem.sort((u, v) => v.bi - u.bi);
-      let left = rem.length;
-      const target = bayWorldPos(bayIdx);
-      const firstSi = rem[0].si;
-      runCrewTo(firstSi, () => {
-      });
-      rem.forEach((r, idx) => {
-        const mesh = r.mesh;
-        const p = mesh.transform.position.clone();
-        mesh.removeSelf();
-        flyRoot.addChild(mesh);
-        mesh.transform.position = p;
-        Laya.timer.once(120 + idx * 50, null, () => {
-          const tr = mesh.transform;
-          const x0 = tr.localPositionX;
-          const y0 = tr.localPositionY;
-          const z0 = tr.localPositionZ;
-          const midX = (x0 + target.x) * 0.5 + (x0 < target.x ? -0.35 : 0.35);
-          const midZ = (z0 + target.z) * 0.5;
-          const peakY = Math.max(y0, target.y) + 1.85;
-          const s0 = tr.localScaleX || 1;
-          Laya.Tween.create(tr).to("localPositionY", y0 + 0.72).to("localScaleX", s0 * 1.12).to("localScaleY", s0 * 1.12).to("localScaleZ", s0 * 1.12).to("localRotationEulerY", 25).duration(140).then(() => {
-            Laya.Tween.create(tr).to("localPositionX", midX).to("localPositionY", peakY).to("localPositionZ", midZ).to("localRotationEulerY", 140).to("localRotationEulerZ", -12).duration(260).then(() => {
-              Laya.Tween.create(tr).to("localPositionX", target.x).to("localPositionY", target.y + 0.15).to("localPositionZ", target.z).to("localScaleX", 0.28).to("localScaleY", 0.28).to("localScaleZ", 0.28).to("localRotationEulerY", 220).duration(220).then(() => {
-                Laya.Tween.create(tr).to("localPositionY", target.y).to("localScaleX", 0.22).to("localScaleY", 0.18).to("localScaleZ", 0.22).duration(100).then(() => {
-                  mesh.removeSelf();
-                  mesh.destroy();
-                  left--;
-                  if (left <= 0) done();
-                });
-              });
-            });
-          });
-        });
-      });
+      let i = 0;
+      const next = () => {
+        if (i >= rem.length) {
+          done();
+          return;
+        }
+        const r = rem[i++];
+        const slot = Math.min(4, bayIdx + (i - 1));
+        carryOne(r.mesh, r.si, slot, next);
+      };
+      next();
     }
     function spawnClearFx(si) {
       const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
@@ -944,18 +983,19 @@
       status.width = w;
       status.y = trayY - 40;
       const trayPanel = new Laya.Sprite();
-      trayPanel.graphics.drawRoundRect(16, trayY - 4, w - 32, 170, 28, 28, 28, 28, "rgba(255,248,235,0.92)", "#d9c4a0", 2);
+      trayPanel.graphics.drawRoundRect(12, trayY - 8, w - 24, 200, 28, 28, 28, 28, "rgba(255,248,235,0.94)", "#d9c4a0", 2);
       trayLayer.addChild(trayPanel);
       const cols = state.tray.length;
-      const cardW = Math.min(92, (w - 60) / cols - 10);
-      const cardH = 96;
-      const trayStart = (w - (cardW + 10) * cols + 10) / 2;
+      const cardW = Math.min(110, (w - 40) / cols - 6);
+      const cardH = 120;
+      const gap = 6;
+      const trayStart = (w - (cardW + gap) * cols + gap) / 2;
       state.tray.forEach((col, ci) => {
-        const x = trayStart + ci * (cardW + 10);
-        const y = trayY + 28;
+        const x = trayStart + ci * (cardW + gap);
+        const y = trayY + 18;
         if (col.length === 0) {
           const empty = new Laya.Sprite();
-          empty.graphics.drawRoundRect(0, 0, cardW, cardH, 18, 18, 18, 18, "#e8ddd0", "#cbb89a", 2);
+          empty.graphics.drawRoundRect(0, 0, cardW, cardH, 20, 20, 20, 20, "#e8ddd0", "#cbb89a", 3);
           empty.x = x;
           empty.y = y;
           trayLayer.addChild(empty);
@@ -968,7 +1008,7 @@
         if (state.status === "playing" && !animating) {
           blk.mouseEnabled = true;
           blk.on(Laya.Event.CLICK, null, () => onTrayClick(ci));
-          blk.graphics.drawRoundRect(-4, -4, cardW + 8, cardH + 8, 20, 20, 20, 20, null, "#ffffff", 4);
+          blk.graphics.drawRoundRect(-5, -5, cardW + 10, cardH + 10, 22, 22, 22, 22, null, "#ffffff", 5);
         }
         trayLayer.addChild(blk);
       });
