@@ -156,8 +156,14 @@
   };
   var CELL = 1;
   var GAP = 0.12;
-  var LIFT = 0.14;
-  var ITEM_H = 0.92;
+  var FURN_TOP = { 红: 0.72, 黄: 0.67, 蓝: 0.84, 绿: 0.59, 紫: 0.7, 橙: 0.46 };
+  var STACK_GAP = 0.01;
+  function stackBaseY(stack, bi) {
+    var _a;
+    let y = 0;
+    for (let j = 0; j < bi; j++) y += ((_a = FURN_TOP[stack[j]]) != null ? _a : 0.6) + STACK_GAP;
+    return y;
+  }
   var Main = class extends Laya.Script {
     onStart() {
       startGreybox();
@@ -465,6 +471,38 @@
         bayMeshes[i] = item;
       }
     }
+    function addDecor(floorW, floorD, doorX, frameMat) {
+      const left = -floorW / 2;
+      const back = -floorD / 2;
+      const pot = matRGB(0.78, 0.5, 0.36);
+      const leaf = matRGB(0.36, 0.62, 0.38);
+      const leafLight = matRGB(0.48, 0.72, 0.44);
+      const plant = (x, z, s) => {
+        cylPart(roomRoot, 0.2 * s, 0.3 * s, x, 0.15 * s, z, pot, 10);
+        const a = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(0.3 * s, 8, 8));
+        a.meshRenderer.sharedMaterial = leaf;
+        a.transform.localPosition = new Laya.Vector3(x, 0.52 * s, z);
+        roomRoot.addChild(a);
+        const b = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(0.18 * s, 8, 8));
+        b.meshRenderer.sharedMaterial = leafLight;
+        b.transform.localPosition = new Laya.Vector3(x + 0.16 * s, 0.72 * s, z - 0.05);
+        roomRoot.addChild(b);
+      };
+      plant(left + 0.45, back + 1.7, 1);
+      plant(floorW / 2 - 0.4, back + 1.6, 0.8);
+      const pic = (x, w, h, inner) => {
+        boxPart(roomRoot, w + 0.08, h + 0.08, 0.04, x, 1.35, back + 0.07, frameMat);
+        boxPart(roomRoot, w, h, 0.02, x, 1.35, back + 0.1, inner);
+      };
+      pic(left + 1.1, 0.5, 0.38, matRGB(0.62, 0.78, 0.72));
+      pic(left + 1.8, 0.34, 0.46, matRGB(0.95, 0.82, 0.55));
+      const cb = matRGB(0.8, 0.62, 0.38);
+      const cbDark = matRGB(0.66, 0.5, 0.3);
+      const cx = Math.max(doorX + 1, floorW / 2 - 0.55);
+      boxPart(roomRoot, 0.6, 0.45, 0.55, cx, 0.225, back + 0.45, cb);
+      boxPart(roomRoot, 0.5, 0.38, 0.48, cx + 0.04, 0.64, back + 0.42, cbDark);
+      boxPart(roomRoot, 0.5, 0.4, 0.5, cx - 0.05, 0.2, back + 1.05, cb);
+    }
     function rebuildRoom(_hard) {
       clearChildren(roomRoot);
       stackMeshes = [];
@@ -523,13 +561,14 @@
       boxPart(roomRoot, doorW, 0.12, 0.12, doorX, 2, -floorD / 2, wallDark);
       boxPart(roomRoot, 0.7, 0.03, 0.7, doorX, 0.01, -floorD / 2 + 0.7, matRGB(0.95, 0.95, 0.85));
       boxPart(roomRoot, 0.1, 2, floorD, -floorW / 2, 1, 0, wallMat);
+      addDecor(floorW, floorD, doorX, wallDark);
       stacks.forEach((stack, si) => {
         const col = [];
         const x = stackWorldX(si, n);
         stack.forEach((c, bi) => {
           const isTop = bi === stack.length - 1;
           const furn = makeFurniture(c, !isTop, isTop);
-          const y = bi * ITEM_H + (isTop ? LIFT : 0);
+          const y = stackBaseY(stack, bi);
           furn.transform.localPosition = new Laya.Vector3(x, y, 0);
           roomRoot.addChild(furn);
           col.push(furn);
