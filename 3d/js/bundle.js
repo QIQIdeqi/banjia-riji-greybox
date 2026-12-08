@@ -580,6 +580,8 @@
       const light2 = mat(color, Math.min(1.2, k * 1.15));
       const wk = Math.min(1.2, k / 0.78);
       const wood = lit(0.26 * wk, 0.16 * wk, 0.1 * wk, 0.1, 0.1);
+      const ck = Math.min(1, k / 0.78);
+      const cream = lit(0.95 * ck, 0.9 * ck, 0.8 * ck, 0.1, 0.1);
       if (freeTop) {
         addColorOutline(root, color);
         const blob = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(CELL * 0.95 / 2 / 1.05, 4e-3, 20));
@@ -618,35 +620,53 @@
           break;
         }
         case "黄": {
-          boxPart(root, 0.7, 0.55, 0.7, 0, 0.28, 0, main);
-          boxPart(root, 0.74, 0.05, 0.74, 0, 0.56, 0, dark);
-          boxPart(root, 0.32, 0.04, 0.7, -0.22, 0.62, 0, light2);
-          boxPart(root, 0.32, 0.04, 0.7, 0.22, 0.62, 0, light2);
-          boxPart(root, 0.7, 0.04, 0.28, 0, 0.66, -0.2, dark);
-          boxPart(root, 0.7, 0.04, 0.28, 0, 0.66, 0.2, dark);
-          boxPart(root, 0.08, 0.42, 0.08, 0, 0.32, 0.36, light2);
+          boxPart(root, 0.82, 0.14, 0.7, 0, 0.07, 0, dark);
+          boxPart(root, 0.7, 0.14, 0.82, 0, 0.07, 0, dark);
+          cylPart(root, 0.06, 0.14, -0.35, 0.07, -0.35, dark, 12);
+          cylPart(root, 0.06, 0.14, -0.35, 0.07, 0.35, dark, 12);
+          cylPart(root, 0.06, 0.14, 0.35, 0.07, -0.35, dark, 12);
+          cylPart(root, 0.06, 0.14, 0.35, 0.07, 0.35, dark, 12);
+          boxPart(root, 0.82, 0.36, 0.7, 0, 0.32, 0, main);
+          boxPart(root, 0.7, 0.36, 0.82, 0, 0.32, 0, main);
+          cylPart(root, 0.06, 0.36, -0.35, 0.32, -0.35, main, 12);
+          cylPart(root, 0.06, 0.36, -0.35, 0.32, 0.35, main, 12);
+          cylPart(root, 0.06, 0.36, 0.35, 0.32, -0.35, main, 12);
+          cylPart(root, 0.06, 0.36, 0.35, 0.32, 0.35, main, 12);
+          boxPart(root, 0.88, 0.19, 0.76, 0, 0.595, 0, light2);
+          boxPart(root, 0.76, 0.19, 0.88, 0, 0.595, 0, light2);
+          cylPart(root, 0.06, 0.19, -0.38, 0.595, -0.38, light2, 12);
+          cylPart(root, 0.06, 0.19, -0.38, 0.595, 0.38, light2, 12);
+          cylPart(root, 0.06, 0.19, 0.38, 0.595, -0.38, light2, 12);
+          cylPart(root, 0.06, 0.19, 0.38, 0.595, 0.38, light2, 12);
+          boxPart(root, 0.16, 0.012, 0.9, 0, 0.696, 4e-3, cream);
+          boxPart(root, 0.16, 0.27, 0.044, 0, 0.565, 0.432, cream);
+          boxPart(root, 0.22, 0.13, 0.012, -0.18, 0.27, 0.416, cream);
           break;
         }
         case "蓝": {
-          cylPart(root, 0.24, 0.06, 0, 0.03, 0, dark, 12);
-          spherePart(root, 0.12, 0, 0.08, 0, dark, 1.6, 0.35, 1.6);
-          cylPart(root, 0.035, 0.48, 0, 0.34, 0, light2, 8);
-          spherePart(root, 0.26, 0, 0.72, 0, main, 1.15, 0.75, 1.15);
-          spherePart(root, 0.1, 0, 0.78, 0, light2, 1, 0.5, 1);
+          cylPart(root, 0.32, 0.08, 0, 0.04, 0, dark, 16);
+          spherePart(root, 0.25, 0, 0.115, 0, dark, 1, 0.45, 1, 8);
+          cylPart(root, 0.07, 0.51, 0, 0.405, 0, light2, 10);
+          cylPart(root, 0.38, 0.06, 0, 0.65, 0, dark, 16);
+          cylPart(root, 0.35, 0.18, 0, 0.77, 0, main, 16);
+          cylPart(root, 0.28, 0.04, 0, 0.88, 0, light2, 16);
           break;
         }
         case "绿": {
-          const books = [
-            [0.02, 0.07, 0.72, 0.5, main],
-            [-0.05, 0.2, 0.66, 0.48, dark],
-            [0.04, 0.33, 0.7, 0.52, light2],
-            [-0.02, 0.46, 0.68, 0.48, main],
-            [0.03, 0.58, 0.64, 0.5, dark]
+          const kc = dim ? 0.55 : freeTop ? 0.95 : 0.8;
+          const cream2 = lit(0.95 * kc, 0.9 * kc, 0.8 * kc, 0.1, 0.1);
+          const T = 0.3075, r = T / 2, P = 0.012;
+          const bk = [
+            // [宽, 深, dx, dz, 书体, 书脊]
+            [0.82, 0.6, -0.03, 0.02, dark, main],
+            [0.76, 0.56, 0.04, -0.02, light2, main]
           ];
-          for (const [x, y, sx, sz, m] of books) {
-            boxPart(root, sx, 0.11, sz, x, y, 0, m);
-            cylPart(root, 0.055, sx * 0.92, x - sx * 0.48, y, 0, m, 8);
-          }
+          bk.forEach(([w, d, dx, dz, body, spine], i) => {
+            const yc = T * i + r, xl = dx - w / 2 + r, xr = dx + w / 2;
+            boxPart(root, xr - xl, T, d, (xl + xr) / 2, yc, dz, body);
+            boxPart(root, xr - xl + P, T * 0.3, d + 2 * P, (xl + xr + P) / 2, yc, dz, cream2);
+            cylPart(root, r, d - 6e-3, xl, yc, dz, spine, 10).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
+          });
           break;
         }
         case "紫": {
@@ -735,8 +755,8 @@
       const rgb = COLOR_RGB[color] || [1, 1, 1];
       const W2 = 1.12;
       let o = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
-      if (color === "红") {
-        const u = glowMat(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25));
+      if (color === "红" || color === "黄" || color === "蓝" || color === "绿") {
+        const u = color === "黄" ? glowMat(1, 0.93, 0.55) : glowMat(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25));
         u.cull = Laya.RenderState.CULL_FRONT;
         o = u;
       }
@@ -749,15 +769,22 @@
           cylPart(root, 0.135, 0.784, 0.4032, 0.527, 0.0112, o, 14).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
           break;
         case "黄":
-          boxPart(root, 0.88 * W2, 0.58, 0.88 * W2, 0, 0.3, 0, o);
+          boxPart(root, 0.88 * W2, 0.19, 0.88 * W2, 0, 0.595, 0, o);
+          boxPart(root, 0.82 * W2, 0.47, 0.82 * W2, 0, 0.265, 0, o);
           break;
         case "蓝":
-          cylPart(root, 0.3 * W2, 0.08, 0, 0.03, 0, o, 10);
-          spherePart(root, 0.32, 0, 0.72, 0, o, 1.25 * W2, 0.85, 1.25 * W2);
+          cylPart(root, 0.3584, 0.05, 0, 0.055, 0, o, 16);
+          cylPart(root, 0.0784, 0.51, 0, 0.405, 0, o, 10);
+          cylPart(root, 0.4256, 0.08, 0, 0.64, 0, o, 16);
+          cylPart(root, 0.392, 0.24, 0, 0.75, 0, o, 16);
           break;
-        case "绿":
-          boxPart(root, 0.88 * W2, 0.62, 0.68 * W2, 0, 0.32, 0, o);
+        case "绿": {
+          const T = 0.3075;
+          [[0.82, 0.6, -0.03, 0.02], [0.76, 0.56, 0.04, -0.02]].forEach(
+            ([w, d, dx, dz], i) => boxPart(root, w * W2, T * 0.92, d * W2, dx, T * i + T / 2, dz, o)
+          );
           break;
+        }
         default:
           cylPart(root, 0.4 * W2, 0.5, 0, 0.25, 0, o, 10);
           break;
