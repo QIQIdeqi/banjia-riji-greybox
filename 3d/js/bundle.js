@@ -148,7 +148,7 @@
   };
   var CELL = 1;
   var GAP = 0.12;
-  var FURN_TOP = { 红: 0.72, 黄: 0.67, 蓝: 0.84, 绿: 0.59, 紫: 0.7, 橙: 0.46 };
+  var FURN_TOP = { 红: 0.78, 黄: 0.7, 蓝: 0.9, 绿: 0.62, 紫: 0.72, 橙: 0.48 };
   var STACK_GAP = 0.01;
   function stackBaseY(stack, bi) {
     var _a;
@@ -399,6 +399,14 @@
       parent.addChild(m);
       return m;
     }
+    function spherePart(parent, radius, x, y, z, material, sx = 1, sy = 1, sz = 1) {
+      const m = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(radius, 10, 10));
+      m.meshRenderer.sharedMaterial = material;
+      m.transform.localPosition = new Laya.Vector3(x, y, z);
+      m.transform.localScale = new Laya.Vector3(sx, sy, sz);
+      parent.addChild(m);
+      return m;
+    }
     function makeFurniture(color, dim, freeTop) {
       const root = new Laya.Sprite3D("furn_" + color);
       const k = dim ? 0.32 : freeTop ? 1.1 : 0.78;
@@ -408,41 +416,48 @@
       if (freeTop) addColorOutline(root, color);
       switch (color) {
         case "红": {
-          boxPart(root, 0.92, 0.32, 0.55, 0, 0.16, 0.05, main);
-          boxPart(root, 0.92, 0.48, 0.16, 0, 0.48, -0.22, dark);
-          boxPart(root, 0.12, 0.28, 0.5, -0.4, 0.3, 0.05, light2);
-          boxPart(root, 0.12, 0.28, 0.5, 0.4, 0.3, 0.05, light2);
+          boxPart(root, 0.78, 0.18, 0.48, 0, 0.2, 0.06, dark);
+          spherePart(root, 0.28, 0, 0.32, 0.08, main, 1.55, 0.55, 1.05);
+          spherePart(root, 0.26, 0, 0.52, -0.18, dark, 1.55, 0.7, 0.55);
+          spherePart(root, 0.16, -0.4, 0.38, 0.05, light2, 0.85, 0.95, 1.1);
+          spherePart(root, 0.16, 0.4, 0.38, 0.05, light2, 0.85, 0.95, 1.1);
           break;
         }
         case "黄": {
-          boxPart(root, 0.72, 0.62, 0.72, 0, 0.31, 0, main);
-          boxPart(root, 0.76, 0.06, 0.76, 0, 0.64, 0, dark);
-          boxPart(root, 0.08, 0.5, 0.08, 0, 0.35, 0.36, light2);
+          boxPart(root, 0.7, 0.55, 0.7, 0, 0.28, 0, main);
+          boxPart(root, 0.74, 0.05, 0.74, 0, 0.56, 0, dark);
+          boxPart(root, 0.32, 0.04, 0.7, -0.22, 0.62, 0, light2);
+          boxPart(root, 0.32, 0.04, 0.7, 0.22, 0.62, 0, light2);
+          boxPart(root, 0.7, 0.04, 0.28, 0, 0.66, -0.2, dark);
+          boxPart(root, 0.7, 0.04, 0.28, 0, 0.66, 0.2, dark);
+          boxPart(root, 0.08, 0.42, 0.08, 0, 0.32, 0.36, light2);
           break;
         }
         case "蓝": {
-          cylPart(root, 0.22, 0.08, 0, 0.04, 0, dark, 10);
-          cylPart(root, 0.04, 0.45, 0, 0.3, 0, light2, 8);
-          const shade = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCone(0.28, 0.32, 10));
-          shade.meshRenderer.sharedMaterial = main;
-          shade.transform.localPosition = new Laya.Vector3(0, 0.68, 0);
-          shade.transform.localRotationEuler = new Laya.Vector3(180, 0, 0);
-          root.addChild(shade);
+          cylPart(root, 0.24, 0.06, 0, 0.03, 0, dark, 12);
+          spherePart(root, 0.12, 0, 0.08, 0, dark, 1.6, 0.35, 1.6);
+          cylPart(root, 0.035, 0.48, 0, 0.34, 0, light2, 8);
+          spherePart(root, 0.26, 0, 0.72, 0, main, 1.15, 0.75, 1.15);
+          spherePart(root, 0.1, 0, 0.78, 0, light2, 1, 0.5, 1);
           break;
         }
         case "绿": {
-          boxPart(root, 0.7, 0.14, 0.5, 0.02, 0.07, 0, main);
-          boxPart(root, 0.66, 0.14, 0.48, -0.04, 0.22, 0.02, dark);
-          boxPart(root, 0.72, 0.14, 0.52, 0.03, 0.37, -0.02, light2);
-          boxPart(root, 0.68, 0.14, 0.5, -0.02, 0.52, 0.01, main);
+          const books = [
+            [0.02, 0.07, 0.72, 0.5, main],
+            [-0.05, 0.2, 0.66, 0.48, dark],
+            [0.04, 0.33, 0.7, 0.52, light2],
+            [-0.02, 0.46, 0.68, 0.48, main],
+            [0.03, 0.58, 0.64, 0.5, dark]
+          ];
+          for (const [x, y, sx, sz, m] of books) {
+            boxPart(root, sx, 0.11, sz, x, y, 0, m);
+            cylPart(root, 0.055, sx * 0.92, x - sx * 0.48, y, 0, m, 8);
+          }
           break;
         }
         case "紫": {
           cylPart(root, 0.2, 0.22, 0, 0.11, 0, dark, 10);
-          const leaf = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(0.28, 8, 8));
-          leaf.meshRenderer.sharedMaterial = main;
-          leaf.transform.localPosition = new Laya.Vector3(0, 0.42, 0);
-          root.addChild(leaf);
+          spherePart(root, 0.28, 0, 0.42, 0, main);
           break;
         }
         default: {
@@ -451,9 +466,7 @@
           break;
         }
       }
-      if (freeTop) {
-        root.transform.localScale = new Laya.Vector3(1.06, 1.06, 1.06);
-      }
+      if (freeTop) root.transform.localScale = new Laya.Vector3(1.05, 1.05, 1.05);
       return root;
     }
     function addColorOutline(root, color) {
@@ -461,36 +474,30 @@
       const o = lit(Math.min(1, rgb[0] + 0.4), Math.min(1, rgb[1] + 0.4), Math.min(1, rgb[2] + 0.4), 0.02, 0.02);
       switch (color) {
         case "红":
-          boxPart(root, 1.12, 0.3, 0.72, 0, 0.16, 0.05, o);
-          boxPart(root, 1.12, 0.46, 0.32, 0, 0.48, -0.22, o);
-          boxPart(root, 0.28, 0.26, 0.62, -0.4, 0.3, 0.05, o);
-          boxPart(root, 0.28, 0.26, 0.62, 0.4, 0.3, 0.05, o);
+          spherePart(root, 0.32, 0, 0.32, 0.08, o, 1.7, 0.6, 1.2);
+          spherePart(root, 0.3, 0, 0.52, -0.18, o, 1.7, 0.75, 0.65);
+          spherePart(root, 0.2, -0.4, 0.38, 0.05, o, 0.95, 1.05, 1.2);
+          spherePart(root, 0.2, 0.4, 0.38, 0.05, o, 0.95, 1.05, 1.2);
           break;
         case "黄":
-          boxPart(root, 0.95, 0.6, 0.95, 0, 0.31, 0, o);
-          boxPart(root, 0.98, 0.08, 0.98, 0, 0.64, 0, o);
+          boxPart(root, 0.88, 0.58, 0.88, 0, 0.3, 0, o);
           break;
         case "蓝":
-          cylPart(root, 0.32, 0.08, 0, 0.04, 0, o, 10);
-          cylPart(root, 0.1, 0.45, 0, 0.3, 0, o, 8);
-          const shade = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCone(0.4, 0.3, 10));
-          shade.meshRenderer.sharedMaterial = o;
-          shade.transform.localPosition = new Laya.Vector3(0, 0.68, 0);
-          shade.transform.localRotationEuler = new Laya.Vector3(180, 0, 0);
-          root.addChild(shade);
+          cylPart(root, 0.3, 0.08, 0, 0.03, 0, o, 10);
+          spherePart(root, 0.32, 0, 0.72, 0, o, 1.25, 0.85, 1.25);
           break;
         case "绿":
-          boxPart(root, 0.9, 0.55, 0.7, 0, 0.3, 0, o);
+          boxPart(root, 0.88, 0.62, 0.68, 0, 0.32, 0, o);
           break;
         default:
-          cylPart(root, 0.42, 0.42, 0, 0.22, 0, o, 10);
+          cylPart(root, 0.4, 0.5, 0, 0.25, 0, o, 10);
           break;
       }
       boxPart(root, CELL * 1.15, 0.035, CELL * 1.15, 0, -0.02, 0, o);
     }
     const STACK_POS = [
-      [[-1.5, -1], [0.1, 0.1], [1.6, 1.15]],
-      [[-1.5, -1.05], [1.15, -0.55], [0.35, 1.15]]
+      [[-0.55, -0.85], [0.55, 0.15], [1.55, 1.05]],
+      [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]]
     ];
     function stackWorldPos(si, n) {
       var _a;
@@ -568,43 +575,65 @@
     }
     function addDecor(floorW, floorD, doorX, frameMat) {
       const left = -floorW / 2;
+      const right = floorW / 2;
       const back = -floorD / 2;
       const pot = matRGB(0.78, 0.5, 0.36);
       const leaf = matRGB(0.36, 0.62, 0.38);
       const leafLight = matRGB(0.48, 0.72, 0.44);
       const plant = (x, z, s) => {
         cylPart(roomRoot, 0.2 * s, 0.3 * s, x, 0.15 * s, z, pot, 10);
-        const a = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(0.3 * s, 8, 8));
-        a.meshRenderer.sharedMaterial = leaf;
-        a.transform.localPosition = new Laya.Vector3(x, 0.52 * s, z);
-        roomRoot.addChild(a);
-        const b = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(0.18 * s, 8, 8));
-        b.meshRenderer.sharedMaterial = leafLight;
-        b.transform.localPosition = new Laya.Vector3(x + 0.16 * s, 0.72 * s, z - 0.05);
-        roomRoot.addChild(b);
+        spherePart(roomRoot, 0.3 * s, x, 0.52 * s, z, leaf);
+        spherePart(roomRoot, 0.18 * s, x + 0.16 * s, 0.72 * s, z - 0.05, leafLight);
       };
-      plant(left + 0.45, back + 1.7, 1);
-      plant(floorW / 2 - 0.4, back + 1.6, 0.8);
+      plant(left + 0.4, back + 1.55, 0.9);
+      plant(right - 0.35, back + 1.5, 0.75);
+      boxPart(roomRoot, 2.4, 0.02, 1.8, 0.1, 5e-3, 0.35, matRGB(0.85, 0.72, 0.62));
+      const curtain = matRGB(0.75, 0.55, 0.7);
+      const curtainDark = matRGB(0.6, 0.42, 0.55);
+      boxPart(roomRoot, 0.35, 1.6, 0.06, doorX - 0.85, 1, back + 0.08, curtain);
+      boxPart(roomRoot, 0.28, 1.55, 0.05, doorX - 0.55, 0.98, back + 0.1, curtainDark);
+      boxPart(roomRoot, 0.5, 0.08, 0.08, doorX - 0.7, 1.85, back + 0.08, frameMat);
       const pic = (x, w, h, inner) => {
-        boxPart(roomRoot, w + 0.08, h + 0.08, 0.04, x, 1.35, back + 0.07, frameMat);
-        boxPart(roomRoot, w, h, 0.02, x, 1.35, back + 0.1, inner);
+        boxPart(roomRoot, w + 0.08, h + 0.08, 0.04, x, 1.45, back + 0.07, frameMat);
+        boxPart(roomRoot, w, h, 0.02, x, 1.45, back + 0.1, inner);
       };
-      pic(left + 1.1, 0.5, 0.38, matRGB(0.62, 0.78, 0.72));
-      pic(left + 1.8, 0.34, 0.46, matRGB(0.95, 0.82, 0.55));
+      pic(left + 1.35, 0.45, 0.34, matRGB(0.62, 0.78, 0.72));
+      pic(left + 1.95, 0.3, 0.42, matRGB(0.95, 0.82, 0.55));
+      const sheet = matRGB(0.55, 0.72, 0.62);
+      const wood = matRGB(0.62, 0.45, 0.32);
+      const pillow = matRGB(0.92, 0.88, 0.8);
+      boxPart(roomRoot, 1.15, 0.22, 1.9, left + 0.75, 0.2, 0.15, wood);
+      boxPart(roomRoot, 1.05, 0.16, 1.75, left + 0.75, 0.34, 0.15, sheet);
+      spherePart(roomRoot, 0.2, left + 0.75, 0.48, -0.55, pillow, 1.8, 0.7, 0.9);
+      boxPart(roomRoot, 1.15, 0.55, 0.12, left + 0.75, 0.45, -0.85, wood);
+      const shelf = matRGB(0.55, 0.4, 0.28);
+      const bookA = matRGB(0.75, 0.35, 0.35);
+      const bookB = matRGB(0.35, 0.55, 0.75);
+      const bookC = matRGB(0.9, 0.75, 0.35);
+      boxPart(roomRoot, 1.1, 1.35, 0.32, left + 1.55, 0.7, back + 0.38, shelf);
+      boxPart(roomRoot, 1, 0.05, 0.26, left + 1.55, 0.35, back + 0.4, wood);
+      boxPart(roomRoot, 1, 0.05, 0.26, left + 1.55, 0.7, back + 0.4, wood);
+      boxPart(roomRoot, 1, 0.05, 0.26, left + 1.55, 1.05, back + 0.4, wood);
+      for (let i = 0; i < 5; i++) {
+        const bx = left + 1.15 + i * 0.18;
+        boxPart(roomRoot, 0.12, 0.28, 0.22, bx, 0.52, back + 0.48, i % 2 ? bookA : bookB);
+        boxPart(roomRoot, 0.12, 0.26, 0.22, bx, 0.88, back + 0.48, i % 3 ? bookC : bookA);
+        boxPart(roomRoot, 0.12, 0.24, 0.22, bx, 1.22, back + 0.48, i % 2 ? bookB : bookC);
+      }
       const cb = matRGB(0.8, 0.62, 0.38);
       const cbDark = matRGB(0.66, 0.5, 0.3);
-      const cx = Math.max(doorX + 1, floorW / 2 - 0.55);
-      boxPart(roomRoot, 0.6, 0.45, 0.55, cx, 0.225, back + 0.45, cb);
-      boxPart(roomRoot, 0.5, 0.38, 0.48, cx + 0.04, 0.64, back + 0.42, cbDark);
-      boxPart(roomRoot, 0.5, 0.4, 0.5, cx - 0.05, 0.2, back + 1.05, cb);
+      const cx = Math.max(doorX + 1, right - 0.55);
+      boxPart(roomRoot, 0.55, 0.4, 0.5, cx, 0.2, back + 0.45, cb);
+      boxPart(roomRoot, 0.48, 0.35, 0.45, cx + 0.05, 0.58, back + 0.42, cbDark);
+      boxPart(roomRoot, 0.45, 0.38, 0.48, cx - 0.08, 0.19, back + 1, cb);
     }
     function rebuildRoom(_hard) {
       clearChildren(roomRoot);
       stackMeshes = [];
       const stacks = state.stacks;
       const n = Math.max(stacks.length, 1);
-      const floorW = Math.max(4.8, n * (CELL + GAP) + 2.4);
-      const floorD = 4.4;
+      const floorW = Math.max(5.4, n * (CELL + GAP) + 2.8);
+      const floorD = 4.8;
       const allClear = roomEmpty(state);
       const boost = allClear ? 1.18 : 1;
       const plankA = matRGB(0.55 * boost, 0.42 * boost, 0.28 * boost);
