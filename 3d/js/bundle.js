@@ -203,6 +203,7 @@
     let animating = false;
     let stackMeshes = [];
     let bayMeshes = [null, null, null, null, null];
+    let visualCargo = [null, null, null, null, null];
     let cleaned = [];
     let flashCells = [];
     const scene = new Laya.Scene3D();
@@ -271,6 +272,7 @@
       animating = false;
       animGen++;
       crewBusyFlags.fill(false);
+      visualCargo = [null, null, null, null, null];
       for (const m of heldMeshes) {
         if (!m.destroyed) {
           m.removeSelf();
@@ -744,13 +746,14 @@
       wheel(1.35, 4.05);
     }
     function rebuildTruck() {
+      var _a;
       for (let i = 0; i < 5; i++) {
         if (bayMeshes[i]) {
           bayMeshes[i].removeSelf();
           bayMeshes[i].destroy();
           bayMeshes[i] = null;
         }
-        const c = state.slots[i];
+        const c = (_a = state.slots[i]) != null ? _a : visualCargo[i];
         if (!c) continue;
         const item = makeFurniture(c, false, false);
         item.transform.localScale = new Laya.Vector3(0.55, 0.55, 0.55);
@@ -958,6 +961,14 @@
       const mover = ensureCrew()[moverIdx];
       const home = truckHome(moverIdx);
       const gen = animGen;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        crewBusyFlags[moverIdx] = false;
+        heldMeshes.delete(mesh);
+        done();
+      };
       const live = () => gen === animGen;
       const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
       const door = new Laya.Vector3(doorPos.x, 0, doorPos.z);
@@ -993,9 +1004,7 @@
                   }
                   if (mesh.destroyed) {
                     tweenXZ(mtr, home.x, home.z, 240, () => {
-                      crewBusyFlags[moverIdx] = false;
-                      heldMeshes.delete(mesh);
-                      done();
+                      finish();
                     });
                     return;
                   }
@@ -1010,9 +1019,7 @@
                       }
                       tweenXZ(mtr, home.x, home.z, 240, () => {
                         mtr.localRotationEulerY = 180;
-                        crewBusyFlags[moverIdx] = false;
-                        heldMeshes.delete(mesh);
-                        done();
+                        finish();
                       });
                     });
                   });
@@ -1118,8 +1125,21 @@
         return;
       }
       crewBusyFlags[moverIdx] = true;
+      const movedColor = beforeStacks.flatMap((s, si) => {
+        const a = state.stacks[si] || [];
+        return s.slice(a.length);
+      })[0];
+      let bay = bayIdx >= 0 ? bayIdx : 0;
+      if (movedColor) {
+        if (!(state.slots[bay] == null && visualCargo[bay] == null)) {
+          const vi = visualCargo.findIndex((c, i) => c == null && state.slots[i] == null);
+          if (vi >= 0) bay = vi;
+        }
+        visualCargo[bay] = movedColor;
+      }
+      rebuildTruck();
       renderUI();
-      animateRemovals(beforeStacks, beforeMeshes, bayIdx < 0 ? 2 : bayIdx, moverIdx, () => {
+      animateRemovals(beforeStacks, beforeMeshes, bay, moverIdx, () => {
         rebuildRoom(true);
         rebuildTruck();
         state.stacks.forEach((stack, si) => {
@@ -1221,7 +1241,11 @@
       trayLayer.removeChildren();
       overlay.removeChildren();
       const trayY = Math.floor(h * 0.66);
-      const filled = state.slots.filter((s) => s != null).length;
+      const filled = [0, 1, 2, 3, 4].filter((i) => state.slots[i] != null || visualCargo[i] != null).length;
+      if (state.status === "playing" && renderUI._lastFill !== filled) {
+        renderUI._lastFill = filled;
+        console.log("RR_TRUCK", filled);
+      }
       status.text = COPY.STATUS_TRUCK(filled) + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
       status.visible = state.status === "playing";
       status.width = w;
