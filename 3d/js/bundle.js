@@ -198,8 +198,8 @@
     camera.clearFlag = Laya.CameraClearFlags.SolidColor;
     camera.clearColor = new Laya.Color(0.22, 0.28, 0.36, 1);
     scene.addChild(camera);
-    camera.transform.position = new Laya.Vector3(6.6, 9.4, 7.2);
-    camera.transform.lookAt(new Laya.Vector3(0, 0.9, 0.6), new Laya.Vector3(0, 1, 0));
+    camera.transform.position = new Laya.Vector3(-0.76, 9.4, 9.88);
+    camera.transform.lookAt(new Laya.Vector3(0.38, 0.9, 0.6), new Laya.Vector3(0, 1, 0));
     scene.ambientMode = Laya.AmbientMode.SolidColor;
     scene.ambientColor = new Laya.Color(0.62, 0.59, 0.57);
     const lightNode = new Laya.Sprite3D("dirLight");
@@ -550,8 +550,8 @@
       trayIconCam.clearColor = new Laya.Color(0.99, 0.97, 0.94, 1);
       trayIconCam.enableRender = true;
       scene.addChild(trayIconCam);
-      trayIconCam.transform.position = new Laya.Vector3(1.2, -28.6, 1.5);
-      trayIconCam.transform.lookAt(new Laya.Vector3(0, -29.7, 0), new Laya.Vector3(0, 1, 0));
+      trayIconCam.transform.position = new Laya.Vector3(0, -27.93, 2.46);
+      trayIconCam.transform.lookAt(new Laya.Vector3(0, -29.65, 0), new Laya.Vector3(0, 1, 0));
     }
     function syncTrayIcons(cols, cardXs, cardW, trayY, cardH) {
       ensureTrayIconCam();
@@ -574,8 +574,8 @@
       trayIconCam.orthographicVerticalSize = worldHalfH * 2;
       const aspect = vw * w / Math.max(1e-6, vh * h);
       const worldHalfW = worldHalfH * aspect;
-      trayIconCam.transform.position = new Laya.Vector3(1.05, -28.7, 1.55);
-      trayIconCam.transform.lookAt(new Laya.Vector3(0, -29.68, 0), new Laya.Vector3(0, 1, 0));
+      trayIconCam.transform.position = new Laya.Vector3(0, -27.93, 2.46);
+      trayIconCam.transform.lookAt(new Laya.Vector3(0, -29.65, 0), new Laya.Vector3(0, 1, 0));
       cols.forEach((col, i) => {
         if (!col.length) return;
         const furn = makeFurniture(col[0], false, false);
@@ -809,7 +809,7 @@
         stackMeshes.push(col);
       });
       const maxH = Math.max(...stacks.map((s) => s.length), 1);
-      camera.orthographicVerticalSize = Math.max(9, 7.6 + n * 0.28 + maxH * 0.42);
+      camera.orthographicVerticalSize = Math.max(9.6, 7.6 + n * 0.28 + maxH * 0.42);
     }
     function pulseTop(mesh) {
       const t = mesh.transform;
