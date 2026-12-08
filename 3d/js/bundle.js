@@ -840,7 +840,7 @@
       boxPart(truckRoot, 0.18, 0.12, 1.6, -1.95, 1.4, 3.5, bodyDark);
       boxPart(truckRoot, 0.18, 0.12, 1.6, 1.95, 1.4, 3.5, bodyDark);
       for (let i = 0; i < 4; i++) {
-        const x = -1.44 + i * 0.72;
+        const x = -1.44 + (i + 0.5) * 0.72;
         boxPart(truckRoot, 0.1, 0.9, 1.4, x, 0.85, 3.6, bodyDark);
       }
       for (let i = 0; i < 5; i++) {
@@ -865,6 +865,41 @@
       wheel(-1.35, 4.05);
       wheel(1.35, 4.05);
     }
+    function logBayAlign() {
+      const b = [-1.95 + 0.11];
+      for (let i = 0; i < 4; i++) {
+        const d = -1.44 + (i + 0.5) * 0.72;
+        b.push(d - 0.05, d + 0.05);
+      }
+      b.push(1.95 - 0.11);
+      const f = (v) => `(${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)})`;
+      for (let i = 0; i < 5; i++) {
+        const land = bayWorldPos(i);
+        const cx = (b[2 * i] + b[2 * i + 1]) / 2;
+        const cz = (2.83 + 4.375) / 2;
+        const cell = new Laya.Vector3(cx, land.y, cz);
+        const shown = bayMeshes[i];
+        const vis = shown && !shown.destroyed ? shown.transform.position : null;
+        console.log(
+          "RR_BAY_ALIGN",
+          i,
+          "land",
+          f(land),
+          "visual",
+          vis ? f(vis) : "-",
+          "cell",
+          f(cell),
+          "dx",
+          (land.x - cx).toFixed(3),
+          "dz",
+          (land.z - cz).toFixed(3),
+          "yaw",
+          camYaw.toFixed(1),
+          "pitch",
+          camPitch.toFixed(1)
+        );
+      }
+    }
     function rebuildTruck() {
       var _a;
       for (let i = 0; i < 5; i++) {
@@ -882,6 +917,7 @@
         truckRoot.addChild(item);
         bayMeshes[i] = item;
       }
+      logBayAlign();
     }
     function addDecor(floorW, floorD, doorX, frameMat) {
       const left = -floorW / 2;
@@ -1515,19 +1551,27 @@
     const DRAG_PX = 8;
     let camBaseSize = camera.orthographicVerticalSize;
     let camYaw = 0;
+    let camPitch = 0;
+    const PITCH_MAX = 15;
     let camZoom = 1;
     let camResetTween = false;
+    const CAM_OFF = new Laya.Vector3(CAM_POS.x - CAM_LOOK.x, CAM_POS.y - CAM_LOOK.y, CAM_POS.z - CAM_LOOK.z);
+    const CAM_R = Math.hypot(CAM_OFF.x, CAM_OFF.y, CAM_OFF.z);
+    const CAM_HL = Math.hypot(CAM_OFF.x, CAM_OFF.z);
+    const CAM_EL0 = Math.atan2(CAM_OFF.y, CAM_HL);
     function applyCamView() {
       const a = camYaw * Math.PI / 180;
-      const ox = CAM_POS.x - CAM_LOOK.x;
-      const oz = CAM_POS.z - CAM_LOOK.z;
+      const hx = (CAM_OFF.x * Math.cos(a) + CAM_OFF.z * Math.sin(a)) / CAM_HL;
+      const hz = (-CAM_OFF.x * Math.sin(a) + CAM_OFF.z * Math.cos(a)) / CAM_HL;
+      const el = CAM_EL0 + camPitch * Math.PI / 180;
       camera.transform.position = new Laya.Vector3(
-        CAM_LOOK.x + ox * Math.cos(a) + oz * Math.sin(a),
-        CAM_POS.y,
-        CAM_LOOK.z - ox * Math.sin(a) + oz * Math.cos(a)
+        CAM_LOOK.x + hx * CAM_R * Math.cos(el),
+        CAM_LOOK.y + CAM_R * Math.sin(el),
+        CAM_LOOK.z + hz * CAM_R * Math.cos(el)
       );
       camera.transform.lookAt(CAM_LOOK, new Laya.Vector3(0, 1, 0));
-      camera.orthographicVerticalSize = camBaseSize / camZoom;
+      const pitchFit = 1 + 0.12 * (Math.abs(camPitch) / PITCH_MAX);
+      camera.orthographicVerticalSize = camBaseSize / camZoom * pitchFit;
     }
     {
       const cssPerStage = () => {
@@ -1538,6 +1582,7 @@
       const inRoomView = (y) => y >= VIEW_TOP && y <= H() * VIEW_BOTTOM_RATIO;
       const ptrs = /* @__PURE__ */ new Map();
       let yawAtDrag = 0;
+      let pitchAtDrag = 0;
       let pinchD0 = 0;
       let zoomAtPinch = 1;
       let lastTapT = 0;
@@ -1558,6 +1603,7 @@
           for (const [id, p] of ptrs) if (p.room) Laya.InputManager.cancelClick(id);
         } else if (room) {
           yawAtDrag = camYaw;
+          pitchAtDrag = camPitch;
         }
       });
       Laya.stage.on(Laya.Event.MOUSE_MOVE, null, () => {
@@ -1584,11 +1630,13 @@
             p.dragged = true;
             p.x0 = p.x;
             yawAtDrag = camYaw;
+            pitchAtDrag = camPitch;
             for (const [id, q] of ptrs) if (q === p) Laya.InputManager.cancelClick(id);
           }
           if (p.dragged) {
             camResetTween = false;
-            camYaw = Math.max(-YAW_MAX, Math.min(YAW_MAX, yawAtDrag + (p.x - p.x0) * (YAW_MAX / (W() * 0.5))));
+            camYaw = Math.max(-YAW_MAX, Math.min(YAW_MAX, yawAtDrag - (p.x - p.x0) * (YAW_MAX / (W() * 0.5))));
+            camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitchAtDrag + (p.y - p.y0) * (PITCH_MAX / (H() * 0.25))));
             applyCamView();
           }
         }
@@ -1604,11 +1652,12 @@
           rp[0].x0 = rp[0].x;
           rp[0].dragged = true;
           yawAtDrag = camYaw;
+          pitchAtDrag = camPitch;
         }
         if (p.room && !p.dragged && ptrs.size === 0) {
           const now = Laya.timer.currTimer;
           const thr = DRAG_PX * 3 / cssPerStage();
-          if (now - lastTapT < 600 && Math.hypot(p.x - lastTapX, p.y - lastTapY) < thr) {
+          if (now - lastTapT < 900 && Math.hypot(p.x - lastTapX, p.y - lastTapY) < thr) {
             lastTapT = 0;
             camResetTween = true;
             Laya.timer.frameLoop(1, null, resetStep);
@@ -1624,10 +1673,13 @@
           Laya.timer.clear(null, resetStep);
           return;
         }
-        camYaw *= 0.8;
-        camZoom = 1 + (camZoom - 1) * 0.8;
-        if (Math.abs(camYaw) < 0.05 && Math.abs(camZoom - 1) < 2e-3) {
+        const k = Math.pow(2e-3, Math.min(100, Laya.timer.delta) / 350);
+        camYaw *= k;
+        camPitch *= k;
+        camZoom = 1 + (camZoom - 1) * k;
+        if (Math.abs(camYaw) < 0.05 && Math.abs(camPitch) < 0.05 && Math.abs(camZoom - 1) < 2e-3) {
           camYaw = 0;
+          camPitch = 0;
           camZoom = 1;
           camResetTween = false;
           Laya.timer.clear(null, resetStep);
