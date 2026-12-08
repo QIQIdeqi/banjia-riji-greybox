@@ -53,6 +53,7 @@
     }
     if (roomEmpty(state)) {
       state.status = "won";
+      for (const col of state.tray) col.length = 0;
       return;
     }
     if (isDeadlock(state)) state.status = "lost";
@@ -85,7 +86,8 @@
       slotCount: 5,
       // tops: 红/黄/蓝；绿全埋在底层 — 连点5绿会 deadlock
       stacks: [
-        ["绿", "绿", "绿", "红"],
+        ["绿", "绿", "绿", "绿", "红"],
+        // +1 埋底绿：与托盘 5 绿对齐，保住「五绿堵死」
         ["绿", "黄"],
         ["蓝"]
       ],
@@ -116,7 +118,21 @@
     assert(clickTray(s3, 0), "g0");
     assert(clickTray(s3, 1), "g1");
     assert(clickTray(s3, 2), "g2");
+    assert(clickTray(s3, 3), "g3 (added buried green)");
     assert(s3.status === "won", "l2 careful play should win, got " + s3.status);
+    assert(s3.tray.every((col) => col.length === 0), "win leaves no tray cards");
+    for (const lv of LEVELS) {
+      const cnt = (a) => a.flat().reduce((m, c) => (m[c] = (m[c] || 0) + 1, m), {});
+      const r = cnt(lv.stacks), q = cnt(lv.tray);
+      for (const c of /* @__PURE__ */ new Set([...Object.keys(r), ...Object.keys(q)])) {
+        assert((r[c] || 0) === (q[c] || 0), `${lv.name} color ${c}: room ${r[c] || 0} vs tray ${q[c] || 0}`);
+      }
+    }
+    const s4 = cloneLevel(LEVELS[1]);
+    s4.tray[0].push("绿");
+    for (const c of [6, 5, 4, 4, 3, 2, 1, 0]) clickTray(s4, c);
+    assert(s4.status === "won", "l2 +extra card still win, got " + s4.status);
+    assert(s4.tray.every((col) => col.length === 0), "win should clear leftover tray");
     console.log("logic_check OK");
   }
 
