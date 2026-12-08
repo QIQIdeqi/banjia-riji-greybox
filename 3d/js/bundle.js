@@ -307,6 +307,7 @@
     let l2AfterLose = false;
     const bubble = new Laya.Sprite();
     bubble.mouseEnabled = false;
+    bubble.visible = false;
     const bubbleTx = makeText("", 30, "#5a3d1a");
     bubbleTx.bold = true;
     bubble.addChild(bubbleTx);
