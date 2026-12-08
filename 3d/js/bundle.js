@@ -445,15 +445,19 @@
       flashMsg = msg;
       flashUntil = Date.now() + ms;
     }
+    const VIEW_TOP = 160;
+    const VIEW_BOTTOM_RATIO = 0.52;
+    const VIEW_BOTTOM_GAP = 40;
     function layoutScene3D() {
       const w = W();
       const h = H();
-      const top = 140;
-      const bottom = Math.floor(h * 0.66);
+      const top = VIEW_TOP;
+      const bottom = Math.floor(h * VIEW_BOTTOM_RATIO) - VIEW_BOTTOM_GAP;
       scene.x = 0;
       scene.y = top;
       scene.width = w;
       scene.height = Math.max(220, bottom - top);
+      camera.normalizedViewport = new Laya.Viewport(0, top / h, 1, Math.max(220, bottom - top) / h);
     }
     function renderUI() {
       const w = W();
