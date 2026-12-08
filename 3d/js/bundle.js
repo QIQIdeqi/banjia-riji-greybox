@@ -424,9 +424,16 @@
       }
       return root;
     }
-    function stackWorldX(si, n) {
+    const STACK_POS = [
+      [[-1.5, -1], [0.1, 0.1], [1.6, 1.15]],
+      [[-1.5, -1.05], [1.15, -0.55], [0.35, 1.15]]
+    ];
+    function stackWorldPos(si, n) {
+      var _a;
+      const p = (_a = STACK_POS[levelIndex]) == null ? void 0 : _a[si];
+      if (p) return { x: p[0], z: p[1] };
       const span = n * (CELL + GAP) - GAP;
-      return -span / 2 + si * (CELL + GAP) + CELL / 2;
+      return { x: -span / 2 + si * (CELL + GAP) + CELL / 2, z: 0 };
     }
     function bayWorldPos(slotIdx) {
       const bayW = 0.7;
@@ -526,15 +533,15 @@
           flashCells.push(si);
         }
         if (!cleaned[si]) return;
-        const x = stackWorldX(si, n);
+        const { x, z } = stackWorldPos(si, n);
         const flashing = flashCells.includes(si);
         if (flashing) {
-          boxPart(roomRoot, CELL * 1.55, 0.012, CELL * 1.55, x, 4e-3, 0, glowMat(1, 0.93, 0.72));
-          boxPart(roomRoot, CELL * 1.2, 0.02, CELL * 1.2, x, 0.012, 0, glowMat(1, 0.98, 0.86));
-          boxPart(roomRoot, CELL * 0.9, 0.03, CELL * 0.9, x, 0.022, 0, glowMat(1, 1, 0.97));
+          boxPart(roomRoot, CELL * 1.55, 0.012, CELL * 1.55, x, 4e-3, z, glowMat(1, 0.93, 0.72));
+          boxPart(roomRoot, CELL * 1.2, 0.02, CELL * 1.2, x, 0.012, z, glowMat(1, 0.98, 0.86));
+          boxPart(roomRoot, CELL * 0.9, 0.03, CELL * 0.9, x, 0.022, z, glowMat(1, 1, 0.97));
         } else {
-          boxPart(roomRoot, CELL * 1.12, 0.012, CELL * 1.12, x, 4e-3, 0, glowMat(0.95, 0.84, 0.62));
-          boxPart(roomRoot, CELL * 0.96, 0.024, CELL * 0.96, x, 0.012, 0, glowMat(0.99, 0.93, 0.76));
+          boxPart(roomRoot, CELL * 1.12, 0.012, CELL * 1.12, x, 4e-3, z, glowMat(0.95, 0.84, 0.62));
+          boxPart(roomRoot, CELL * 0.96, 0.024, CELL * 0.96, x, 0.012, z, glowMat(0.99, 0.93, 0.76));
         }
       });
       const wallMat = matRGB(Math.min(1, 0.9 * boost), Math.min(1, 0.72 * boost), Math.min(1, 0.62 * boost));
@@ -564,12 +571,12 @@
       addDecor(floorW, floorD, doorX, wallDark);
       stacks.forEach((stack, si) => {
         const col = [];
-        const x = stackWorldX(si, n);
+        const { x, z } = stackWorldPos(si, n);
         stack.forEach((c, bi) => {
           const isTop = bi === stack.length - 1;
           const furn = makeFurniture(c, !isTop, isTop);
           const y = stackBaseY(stack, bi);
-          furn.transform.localPosition = new Laya.Vector3(x, y, 0);
+          furn.transform.localPosition = new Laya.Vector3(x, y, z);
           roomRoot.addChild(furn);
           col.push(furn);
         });
