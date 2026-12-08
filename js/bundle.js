@@ -157,14 +157,18 @@
     let state = cloneLevel(LEVELS[levelIndex]);
     let flashMsg = "";
     let flashUntil = 0;
-    const title = makeText("搬家日记", 40, "#ffffff");
+    const title = makeText("软软整理", 40, "#ffffff");
     const subtitle = makeText("", 22, "#dddddd");
     const hint = makeText("点托盘最前面的颜色 → 进货车槽；能搬走就自动清槽", 18, "#bbbbbb");
     const status = makeText("", 26, "#ffffff");
+    const banner = makeText("", 52, "#ffffff");
+    banner.bold = true;
+    banner.leading = 14;
     ui.addChild(title);
     ui.addChild(subtitle);
     ui.addChild(hint);
     ui.addChild(status);
+    ui.addChild(banner);
     const roomLayer = new Laya.Sprite();
     const slotLayer = new Laya.Sprite();
     const trayLayer = new Laya.Sprite();
@@ -204,15 +208,15 @@
       const g = sp.graphics;
       const redraw = (pressed) => {
         g.clear();
-        g.drawRect(0, 0, 160, 64, pressed ? "#555555" : "#2c3e50", "#ecf0f1", 2);
+        g.drawRect(0, 0, 200, 84, pressed ? "#555555" : "#2c3e50", "#ecf0f1", 3);
       };
       redraw(false);
       const tx = makeText(label, 26, "#ffffff");
-      tx.width = 160;
-      tx.height = 64;
+      tx.width = 200;
+      tx.height = 84;
       tx.valign = "middle";
       sp.addChild(tx);
-      sp.size(160, 64);
+      sp.size(200, 84);
       sp.on(Laya.Event.MOUSE_DOWN, sp, () => redraw(true));
       sp.on(Laya.Event.MOUSE_UP, sp, () => redraw(false));
       sp.on(Laya.Event.CLICK, sp, onClick);
@@ -244,8 +248,7 @@
         render();
         return;
       }
-      if (state.status === "won") flash("搬空了！过关", 99999);
-      else if (state.status === "lost") flash("槽位堵死了…点「重来」", 99999);
+      if (state.status !== "playing") flashMsg = "";
       else if (state.slots.join(",") !== before) flash("搬走！", 400);
       render();
     }
@@ -289,7 +292,8 @@
           blk.x = x;
           blk.y = y;
           if (isTop) {
-            blk.graphics.drawRect(0, 0, stackW, blockH, null, "#ffffff", 4);
+            blk.graphics.drawRect(-7, -7, stackW + 14, blockH + 14, null, "#111111", 4);
+            blk.graphics.drawRect(-4, -4, stackW + 8, blockH + 8, null, "#ffffff", 6);
           }
           roomLayer.addChild(blk);
         });
@@ -328,13 +332,14 @@
       trayLabel.y = trayY - 30;
       trayLayer.addChild(trayLabel);
       const cols = state.tray.length;
-      const cardW = Math.min(64, (w - 30) / cols - 6);
-      const cardH = 56;
-      const trayStart = (w - (cardW + 6) * cols + 6) / 2;
+      const cardW = Math.min(110, (w - 30) / cols - 14);
+      const cardH = 96;
+      const trayStart = (w - (cardW + 14) * cols + 14) / 2;
       state.tray.forEach((col, ci) => {
-        const x = trayStart + ci * (cardW + 6);
-        col.forEach((c, ri) => {
-          const y = trayY + ri * 18;
+        const x = trayStart + ci * (cardW + 14);
+        for (let ri = col.length - 1; ri >= 0; ri--) {
+          const c = col[ri];
+          const y = trayY + ri * 22;
           const isFront = ri === 0;
           const blk = makeBlock(c, cardW, cardH, isFront ? c : "", !isFront);
           blk.x = x;
@@ -343,10 +348,11 @@
           if (isFront && state.status === "playing") {
             blk.mouseEnabled = true;
             blk.on(Laya.Event.CLICK, null, () => onTrayClick(ci));
-            blk.graphics.drawRect(-4, -4, cardW + 8, cardH + 8, null, "#ffffff", 2);
+            blk.graphics.drawRect(-8, -8, cardW + 16, cardH + 16, null, "#111111", 4);
+            blk.graphics.drawRect(-4, -4, cardW + 8, cardH + 8, null, "#ffffff", 7);
           }
           trayLayer.addChild(blk);
-        });
+        }
         if (col.length === 0) {
           const empty = new Laya.Sprite();
           empty.graphics.drawRect(0, 0, cardW, cardH, "#222222", "#444444", 1);
@@ -355,18 +361,26 @@
           trayLayer.addChild(empty);
         }
       });
-      btnRestart.x = w / 2 - 170;
-      btnRestart.y = h - 90;
-      btnNext.x = w / 2 + 10;
-      btnNext.y = h - 90;
+      btnRestart.x = w / 2 - 215;
+      btnRestart.y = h - 120;
+      btnNext.x = w / 2 + 15;
+      btnNext.y = h - 120;
       btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won";
-      let st = "进行中";
-      if (state.status === "won") st = "过关 ✓";
-      if (state.status === "lost") st = "失败 ✗";
-      status.text = st + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : flashMsg && state.status !== "playing" ? " · " + flashMsg : "");
+      status.text = "进行中" + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
+      status.visible = state.status === "playing";
       status.width = w;
       status.y = slotY + 86;
-      status.color = state.status === "lost" ? "#e74c3c" : state.status === "won" ? "#2ecc71" : "#ffffff";
+      banner.visible = state.status !== "playing";
+      if (state.status === "won") {
+        banner.text = levelIndex < LEVELS.length - 1 ? "过关！\n房间搬空了，点「下一关」" : "全部过关！\n房间都搬空了";
+      } else if (state.status === "lost") {
+        banner.text = "失败 ✗\n货车 5 个槽都堵死了\n点「重来」再试";
+      }
+      banner.width = w;
+      banner.y = Math.floor((floorY + slotY) / 2) - 70;
+      banner.color = state.status === "lost" ? "#ff6b6b" : "#2ecc71";
+      banner.stroke = 6;
+      banner.strokeColor = "#111111";
       if (state.status !== "playing") {
         const mask = new Laya.Sprite();
         mask.graphics.drawRect(0, trayY - 10, w, 200, "rgba(0,0,0,0.35)");
