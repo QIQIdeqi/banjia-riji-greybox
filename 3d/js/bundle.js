@@ -150,7 +150,9 @@
     L1_BUBBLE_1: "对啦！露在上面的才能搬走。",
     L2_BUBBLE_0: "书有点多——先别一口气塞满车。",
     L2_BUBBLE_WARN: "车上还要留空位哦。",
-    L2_HINT_AFTER_LOSE: "先搬现在拿得到的，再拿书。"
+    L2_HINT_AFTER_LOSE: "先搬现在拿得到的，再拿书。",
+    LEVEL_TITLE_L1: "整理客厅",
+    LEVEL_TITLE_L2: "别塞满"
   };
   var COLOR_RGB = {
     红: [0.906, 0.298, 0.235],
@@ -1199,7 +1201,7 @@
       stars.x = w / 2 - 56;
       stars.y = 48;
       hud.addChild(stars);
-      const nameTx = makeText(LEVELS[levelIndex].name, 22, "#f0e6d8");
+      const nameTx = makeText(levelIndex === 0 ? COPY.LEVEL_TITLE_L1 : COPY.LEVEL_TITLE_L2, 22, "#f0e6d8");
       nameTx.width = w;
       nameTx.y = 42;
       hud.addChild(nameTx);
