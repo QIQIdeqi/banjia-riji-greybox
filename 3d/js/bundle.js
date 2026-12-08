@@ -146,14 +146,6 @@
     紫: [0.608, 0.349, 0.714],
     橙: [0.902, 0.494, 0.133]
   };
-  var FURN_NAME = {
-    红: "沙发",
-    黄: "纸箱",
-    蓝: "台灯",
-    绿: "书堆",
-    紫: "盆栽",
-    橙: "筐"
-  };
   var CELL = 1;
   var GAP = 0.12;
   var FURN_TOP = { 红: 0.72, 黄: 0.67, 蓝: 0.84, 绿: 0.59, 紫: 0.7, 橙: 0.46 };
@@ -194,12 +186,12 @@
     Laya.stage.addChild(scene);
     const camera = new Laya.Camera(0, 0.1, 100);
     camera.orthographic = true;
-    camera.orthographicVerticalSize = 11;
+    camera.orthographicVerticalSize = 9.2;
     camera.clearFlag = Laya.CameraClearFlags.SolidColor;
-    camera.clearColor = new Laya.Color(0.173, 0.243, 0.314, 1);
+    camera.clearColor = new Laya.Color(0.22, 0.28, 0.36, 1);
     scene.addChild(camera);
-    camera.transform.position = new Laya.Vector3(7.2, 10.2, 7.8);
-    camera.transform.lookAt(new Laya.Vector3(0, 1, 1.2), new Laya.Vector3(0, 1, 0));
+    camera.transform.position = new Laya.Vector3(6.6, 9.4, 7.2);
+    camera.transform.lookAt(new Laya.Vector3(0, 0.9, 0.6), new Laya.Vector3(0, 1, 0));
     scene.ambientMode = Laya.AmbientMode.SolidColor;
     scene.ambientColor = new Laya.Color(0.62, 0.59, 0.57);
     const lightNode = new Laya.Sprite3D("dirLight");
@@ -223,13 +215,15 @@
     const ui = new Laya.Sprite();
     ui.name = "UI";
     Laya.stage.addChild(ui);
-    const title = makeText("软软整理", 40, "#ffffff");
-    const subtitle = makeText("", 22, "#dddddd");
-    const hint = makeText("点托盘家具 → 进货车隔间；能搬走就自动清槽", 18, "#bbbbbb");
-    const status = makeText("", 24, "#ffffff");
-    const banner = makeText("", 48, "#ffffff");
+    const title = makeText("软软整理", 36, "#ffffff");
+    const subtitle = makeText("", 20, "#e8e0d5");
+    const hint = makeText("点托盘家具 → 进货车隔间；能搬走就自动清槽", 16, "#b8b0a8");
+    const status = makeText("", 22, "#ffffff");
+    const banner = makeText("", 46, "#ffffff");
     banner.bold = true;
     banner.leading = 12;
+    const hud = new Laya.Sprite();
+    ui.addChild(hud);
     ui.addChild(title);
     ui.addChild(subtitle);
     ui.addChild(hint);
@@ -282,15 +276,18 @@
       const g = sp.graphics;
       const redraw = (pressed) => {
         g.clear();
-        g.drawRect(0, 0, 200, 84, pressed ? "#555555" : "#2c3e50", "#ecf0f1", 3);
+        const fill2 = pressed ? "#6a8f7a" : "#7fb392";
+        g.drawRoundRect(0, 0, 210, 78, 28, 28, 28, 28, fill2, "#ffffff", 3);
+        g.drawRoundRect(6, 6, 198, 66, 24, 24, 24, 24, pressed ? "#5e8570" : "#8fc2a0", null, 0);
       };
       redraw(false);
-      const tx = makeText(label, 26, "#ffffff");
-      tx.width = 200;
-      tx.height = 84;
+      const tx = makeText(label, 28, "#1a2e22");
+      tx.width = 210;
+      tx.height = 78;
       tx.valign = "middle";
+      tx.bold = true;
       sp.addChild(tx);
-      sp.size(200, 84);
+      sp.size(210, 78);
       sp.on(Laya.Event.MOUSE_DOWN, sp, () => redraw(true));
       sp.on(Laya.Event.MOUSE_UP, sp, () => redraw(false));
       sp.on(Laya.Event.CLICK, sp, onClick);
@@ -300,20 +297,52 @@
       const c = (n) => Math.round(n * 255).toString(16).padStart(2, "0");
       return `#${c(rgb[0])}${c(rgb[1])}${c(rgb[2])}`;
     }
-    function makeBlock2D(color, w, h, label, dim) {
+    function drawFurnIcon(g, color, cx, cy, s) {
+      const rgb = COLOR_RGB[color] || [0.6, 0.6, 0.6];
+      const hex = rgbToHex(rgb);
+      const dark = rgbToHex([rgb[0] * 0.7, rgb[1] * 0.7, rgb[2] * 0.7]);
+      if (color === "红") {
+        g.drawRoundRect(cx - s * 0.45, cy - s * 0.05, s * 0.9, s * 0.35, 8, 8, 8, 8, hex, "#222", 1);
+        g.drawRoundRect(cx - s * 0.45, cy - s * 0.4, s * 0.9, s * 0.28, 6, 6, 6, 6, dark, "#222", 1);
+        g.drawRoundRect(cx - s * 0.5, cy - s * 0.15, s * 0.14, s * 0.4, 4, 4, 4, 4, hex, null, 0);
+        g.drawRoundRect(cx + s * 0.36, cy - s * 0.15, s * 0.14, s * 0.4, 4, 4, 4, 4, hex, null, 0);
+      } else if (color === "黄") {
+        g.drawRoundRect(cx - s * 0.38, cy - s * 0.32, s * 0.76, s * 0.64, 6, 6, 6, 6, hex, "#222", 2);
+        g.drawRect(cx - s * 0.38, cy - s * 0.05, s * 0.76, s * 0.06, dark);
+      } else if (color === "蓝") {
+        g.drawCircle(cx, cy + s * 0.28, s * 0.18, dark);
+        g.drawRect(cx - s * 0.04, cy - s * 0.2, s * 0.08, s * 0.45, hex);
+        g.drawPoly(cx, cy - s * 0.35, [-s * 0.28, 0, s * 0.28, 0, 0, -s * 0.32], hex, "#222", 1);
+      } else if (color === "绿") {
+        for (let i = 0; i < 3; i++) {
+          g.drawRoundRect(cx - s * 0.4 + i * 2, cy - s * 0.28 + i * s * 0.22, s * 0.72, s * 0.18, 3, 3, 3, 3, i % 2 ? dark : hex, "#222", 1);
+        }
+      } else {
+        g.drawCircle(cx, cy, s * 0.32, hex, "#222", 2);
+      }
+    }
+    function makeBlock2D(color, w, h, count = 1, dim) {
       const sp = new Laya.Sprite();
       const hex = rgbToHex(COLOR_RGB[color] || [0.6, 0.6, 0.6]);
-      sp.graphics.drawRect(0, 0, w, h, hex, dim ? "#666666" : "#111111", dim ? 1 : 3);
-      const tx = new Laya.Text();
-      tx.text = label || FURN_NAME[color] || color;
-      tx.fontSize = Math.min(26, Math.floor(h * 0.38));
-      tx.color = "#111111";
-      tx.bold = true;
-      tx.width = w;
-      tx.height = h;
-      tx.align = "center";
-      tx.valign = "middle";
-      sp.addChild(tx);
+      const g = sp.graphics;
+      g.drawRoundRect(0, 0, w, h, 18, 18, 18, 18, "#fff8ef", dim ? "#999" : "#2c3e50", dim ? 1 : 3);
+      g.drawRoundRect(6, 6, w - 12, h - 12, 14, 14, 14, 14, hex, null, 0);
+      drawFurnIcon(g, color, w / 2, h * 0.42, Math.min(w, h) * 0.55);
+      if (count > 1) {
+        g.drawCircle(w - 18, 18, 14, "#fff", "#222", 2);
+        const tx = new Laya.Text();
+        tx.text = String(count);
+        tx.fontSize = 18;
+        tx.bold = true;
+        tx.color = "#222";
+        tx.width = 28;
+        tx.height = 28;
+        tx.align = "center";
+        tx.valign = "middle";
+        tx.x = w - 32;
+        tx.y = 4;
+        sp.addChild(tx);
+      }
       sp.size(w, h);
       return sp;
     }
@@ -416,11 +445,9 @@
         }
       }
       if (freeTop) {
-        root.transform.localScale = new Laya.Vector3(1.06, 1.06, 1.06);
-        const ring = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(CELL * 0.95, 0.05, CELL * 0.95));
-        ring.meshRenderer.sharedMaterial = matRGB(1, 1, 1);
-        ring.transform.localPosition = new Laya.Vector3(0, -0.01, 0);
-        root.addChild(ring);
+        root.transform.localScale = new Laya.Vector3(1.08, 1.08, 1.08);
+        const rgb = COLOR_RGB[color] || [1, 1, 1];
+        boxPart(root, CELL * 0.98, 0.035, CELL * 0.98, 0, -0.02, 0, glowMat(Math.min(1, rgb[0] * 1.2 + 0.1), Math.min(1, rgb[1] * 1.2 + 0.1), Math.min(1, rgb[2] * 1.2 + 0.1)));
       }
       return root;
     }
@@ -515,8 +542,8 @@
       stackMeshes = [];
       const stacks = state.stacks;
       const n = Math.max(stacks.length, 1);
-      const floorW = Math.max(4.2, n * (CELL + GAP) + 1.8);
-      const floorD = 4;
+      const floorW = Math.max(4.8, n * (CELL + GAP) + 2.4);
+      const floorD = 4.4;
       const allClear = roomEmpty(state);
       const boost = allClear ? 1.18 : 1;
       const plankA = matRGB(0.55 * boost, 0.42 * boost, 0.28 * boost);
@@ -583,7 +610,7 @@
         stackMeshes.push(col);
       });
       const maxH = Math.max(...stacks.map((s) => s.length), 1);
-      camera.orthographicVerticalSize = Math.max(10.5, 8.5 + n * 0.35 + maxH * 0.35);
+      camera.orthographicVerticalSize = Math.max(9, 7.6 + n * 0.28 + maxH * 0.42);
     }
     function pulseTop(mesh) {
       const t = mesh.transform;
@@ -620,21 +647,45 @@
           const x0 = tr.localPositionX;
           const y0 = tr.localPositionY;
           const z0 = tr.localPositionZ;
-          const midX = (x0 + target.x) * 0.5;
+          const midX = (x0 + target.x) * 0.5 + (x0 < target.x ? -0.35 : 0.35);
           const midZ = (z0 + target.z) * 0.5;
-          const peakY = Math.max(y0, target.y) + 1.4;
-          Laya.Tween.create(tr).to("localPositionY", y0 + 0.55).duration(120).then(() => {
-            Laya.Tween.create(tr).to("localPositionX", midX).to("localPositionY", peakY).to("localPositionZ", midZ).duration(200).then(() => {
-              Laya.Tween.create(tr).to("localPositionX", target.x).to("localPositionY", target.y).to("localPositionZ", target.z).to("localScaleX", 0.2).to("localScaleY", 0.2).to("localScaleZ", 0.2).duration(230).then(() => {
-                mesh.removeSelf();
-                mesh.destroy();
-                left--;
-                if (left <= 0) done();
+          const peakY = Math.max(y0, target.y) + 1.85;
+          const s0 = tr.localScaleX || 1;
+          Laya.Tween.create(tr).to("localPositionY", y0 + 0.72).to("localScaleX", s0 * 1.12).to("localScaleY", s0 * 1.12).to("localScaleZ", s0 * 1.12).to("localRotationEulerY", 25).duration(140).then(() => {
+            Laya.Tween.create(tr).to("localPositionX", midX).to("localPositionY", peakY).to("localPositionZ", midZ).to("localRotationEulerY", 140).to("localRotationEulerZ", -12).duration(260).then(() => {
+              Laya.Tween.create(tr).to("localPositionX", target.x).to("localPositionY", target.y + 0.15).to("localPositionZ", target.z).to("localScaleX", 0.28).to("localScaleY", 0.28).to("localScaleZ", 0.28).to("localRotationEulerY", 220).duration(220).then(() => {
+                Laya.Tween.create(tr).to("localPositionY", target.y).to("localScaleX", 0.22).to("localScaleY", 0.18).to("localScaleZ", 0.22).duration(100).then(() => {
+                  mesh.removeSelf();
+                  mesh.destroy();
+                  left--;
+                  if (left <= 0) done();
+                });
               });
             });
           });
         });
       });
+    }
+    function spawnClearFx(si) {
+      const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
+      const n = 10;
+      for (let i = 0; i < n; i++) {
+        const spark = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(0.14, 0.14, 0.14));
+        const warm = i % 2 === 0;
+        spark.meshRenderer.sharedMaterial = glowMat(warm ? 1 : 1, warm ? 0.92 : 0.78, warm ? 0.55 : 0.35);
+        const ang = i / n * Math.PI * 2;
+        const r = 0.15;
+        spark.transform.localPosition = new Laya.Vector3(x + Math.cos(ang) * r, 0.12, z + Math.sin(ang) * r);
+        roomRoot.addChild(spark);
+        const tr = spark.transform;
+        const tx = x + Math.cos(ang) * (0.45 + Math.random() * 0.25);
+        const tz = z + Math.sin(ang) * (0.45 + Math.random() * 0.25);
+        const ty = 0.35 + Math.random() * 0.55;
+        Laya.Tween.create(tr).to("localPositionX", tx).to("localPositionY", ty).to("localPositionZ", tz).to("localScaleX", 0.05).to("localScaleY", 0.05).to("localScaleZ", 0.05).duration(420 + i * 20).then(() => {
+          spark.removeSelf();
+          spark.destroy();
+        });
+      }
     }
     function onTrayClick(col) {
       if (animating || state.status !== "playing") return;
@@ -669,9 +720,10 @@
           }
         });
         if (flashCells.length) {
-          const fading = flashCells;
+          const fading = flashCells.slice();
+          fading.forEach((si) => spawnClearFx(si));
           flashCells = [];
-          Laya.timer.once(1300, null, () => {
+          Laya.timer.once(1100, null, () => {
             if (flashCells.length === 0 && fading.length) rebuildRoom(true);
           });
         }
@@ -683,8 +735,8 @@
       flashMsg = msg;
       flashUntil = Date.now() + ms;
     }
-    const VIEW_TOP = 150;
-    const VIEW_BOTTOM_RATIO = 0.62;
+    const VIEW_TOP = 130;
+    const VIEW_BOTTOM_RATIO = 0.64;
     function layoutScene3D() {
       const w = W();
       const h = H();
@@ -702,59 +754,89 @@
       layoutScene3D();
       title.width = w;
       title.x = 0;
-      title.y = 18;
-      subtitle.text = LEVELS[levelIndex].name + "（3D 灰盒）";
-      subtitle.width = w;
-      subtitle.y = 64;
+      title.y = 10;
+      subtitle.text = "";
+      subtitle.visible = false;
       hint.width = w - 40;
       hint.x = 20;
-      hint.y = 100;
+      hint.y = 98;
       hint.wordWrap = true;
+      hud.removeChildren();
+      const badge = new Laya.Sprite();
+      badge.graphics.drawRoundRect(0, 0, 86, 52, 26, 26, 26, 26, "#f4e3c2", "#c9a56a", 3);
+      const lvTx = makeText(String(levelIndex + 1), 28, "#5a3d1a");
+      lvTx.width = 86;
+      lvTx.height = 52;
+      lvTx.valign = "middle";
+      badge.addChild(lvTx);
+      badge.x = 24;
+      badge.y = 42;
+      hud.addChild(badge);
+      const stars = new Laya.Sprite();
+      for (let i = 0; i < 3; i++) {
+        const lit2 = i < levelIndex || i === levelIndex && state.status === "won";
+        const sx = i * 40;
+        stars.graphics.drawPoly(sx + 16, 16, [0, -14, 4, -4, 14, -4, 6, 2, 9, 14, 0, 7, -9, 14, -6, 2, -14, -4, -4, -4], lit2 ? "#ffd56a" : "#5a6570", "#222", 1);
+      }
+      stars.x = w / 2 - 56;
+      stars.y = 48;
+      hud.addChild(stars);
+      const nameTx = makeText(LEVELS[levelIndex].name, 22, "#f0e6d8");
+      nameTx.width = w;
+      nameTx.y = 42;
+      hud.addChild(nameTx);
       trayLayer.removeChildren();
       overlay.removeChildren();
       const trayY = Math.floor(h * 0.66);
-      status.text = "货车 " + state.slots.filter((s) => s != null).length + "/5" + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
+      const filled = state.slots.filter((s) => s != null).length;
+      status.text = "货车 " + filled + "/5" + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
       status.visible = state.status === "playing";
       status.width = w;
-      status.y = trayY - 36;
-      const trayLabel = makeText("托盘（只点每列最前）", 20, "#aaaaaa");
-      trayLabel.width = w;
-      trayLabel.y = trayY - 8;
-      trayLayer.addChild(trayLabel);
+      status.y = trayY - 88;
+      const trayPanel = new Laya.Sprite();
+      trayPanel.graphics.drawRoundRect(16, trayY - 4, w - 32, 170, 28, 28, 28, 28, "rgba(255,248,235,0.92)", "#d9c4a0", 2);
+      trayLayer.addChild(trayPanel);
       const cols = state.tray.length;
-      const cardW = Math.min(100, (w - 30) / cols - 12);
-      const cardH = 88;
-      const trayStart = (w - (cardW + 12) * cols + 12) / 2;
+      const cardW = Math.min(92, (w - 60) / cols - 10);
+      const cardH = 96;
+      const trayStart = (w - (cardW + 10) * cols + 10) / 2;
       state.tray.forEach((col, ci) => {
-        const x = trayStart + ci * (cardW + 12);
-        for (let ri = col.length - 1; ri >= 0; ri--) {
-          const c = col[ri];
-          const y = trayY + 18 + ri * 20;
-          const isFront = ri === 0;
-          const blk = makeBlock2D(c, cardW, cardH, isFront ? FURN_NAME[c] || c : "", !isFront);
-          blk.x = x;
-          blk.y = y;
-          blk.alpha = isFront ? 1 : 0.55;
-          if (isFront && state.status === "playing" && !animating) {
-            blk.mouseEnabled = true;
-            blk.on(Laya.Event.CLICK, null, () => onTrayClick(ci));
-            blk.graphics.drawRect(-6, -6, cardW + 12, cardH + 12, null, "#111111", 3);
-            blk.graphics.drawRect(-3, -3, cardW + 6, cardH + 6, null, "#ffffff", 5);
-          }
-          trayLayer.addChild(blk);
-        }
+        const x = trayStart + ci * (cardW + 10);
+        const y = trayY + 28;
         if (col.length === 0) {
           const empty = new Laya.Sprite();
-          empty.graphics.drawRect(0, 0, cardW, cardH, "#222222", "#444444", 1);
+          empty.graphics.drawRoundRect(0, 0, cardW, cardH, 18, 18, 18, 18, "#e8ddd0", "#cbb89a", 2);
           empty.x = x;
-          empty.y = trayY + 18;
+          empty.y = y;
           trayLayer.addChild(empty);
+          return;
         }
+        const front = col[0];
+        const blk = makeBlock2D(front, cardW, cardH, col.length, false);
+        blk.x = x;
+        blk.y = y;
+        if (state.status === "playing" && !animating) {
+          blk.mouseEnabled = true;
+          blk.on(Laya.Event.CLICK, null, () => onTrayClick(ci));
+          blk.graphics.drawRoundRect(-4, -4, cardW + 8, cardH + 8, 20, 20, 20, 20, null, "#ffffff", 4);
+        }
+        trayLayer.addChild(blk);
       });
-      btnRestart.x = w / 2 - 215;
-      btnRestart.y = h - 110;
-      btnNext.x = w / 2 + 15;
-      btnNext.y = h - 110;
+      const slotStrip = new Laya.Sprite();
+      const slotW = 52;
+      const slotGap = 8;
+      const stripW = 5 * (slotW + slotGap) - slotGap;
+      const stripX = (w - stripW) / 2;
+      for (let i = 0; i < 5; i++) {
+        const c = state.slots[i];
+        const sx = stripX + i * (slotW + slotGap);
+        slotStrip.graphics.drawRoundRect(sx, trayY - 52, slotW, 34, 12, 12, 12, 12, c ? rgbToHex(COLOR_RGB[c]) : "#dfe8e2", "#6a8574", 2);
+      }
+      trayLayer.addChild(slotStrip);
+      btnRestart.x = w / 2 - 220;
+      btnRestart.y = h - 100;
+      btnNext.x = w / 2 + 10;
+      btnNext.y = h - 100;
       btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won";
       banner.visible = state.status !== "playing";
       if (state.status === "won") {
