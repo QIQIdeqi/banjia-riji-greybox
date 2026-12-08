@@ -574,7 +574,7 @@
     }
     function makeFurniture(color, dim, freeTop) {
       const root = new Laya.Sprite3D("furn_" + color);
-      const k = dim ? 0.3 : freeTop ? 1.15 : 0.78;
+      const k = (dim ? 0.3 : freeTop ? 1.15 : 0.78) * (color === "黄" ? 0.85 : 1);
       const main = mat(color, k);
       const dark = mat(color, k * 0.7);
       const light2 = mat(color, Math.min(1.2, k * 1.15));
@@ -791,7 +791,7 @@
       }
     }
     const STACK_POS = [
-      [[-0.25, -0.25], [0.55, 0.3], [1.25, 0.85]],
+      [[-0.4, -0.3], [0.55, 0.3], [1.25, 0.85]],
       [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]],
       [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]],
       // L3：复用 L2
