@@ -220,14 +220,6 @@
     var _a;
     return (_a = [COPY.LOSE_A, COPY.LOSE_A, COPY.LOSE_A, COPY.LOSE_L45, COPY.LOSE_L45, COPY.LOSE_A, COPY.LOSE_B, COPY.LOSE_L8, COPY.LOSE_L9][i]) != null ? _a : COPY.LOSE_A;
   });
-  var COLOR_RGB = {
-    红: [0.906, 0.298, 0.235],
-    黄: [0.945, 0.769, 0.059],
-    蓝: [0.204, 0.596, 0.859],
-    绿: [0.18, 0.8, 0.443],
-    紫: [0.608, 0.349, 0.714],
-    橙: [0.902, 0.494, 0.133]
-  };
   var CELL = 1;
   var GAP = 0.12;
   var FURN_TOP = { 红: 0.86, 黄: 0.7, 蓝: 0.9, 绿: 0.62, 紫: 0.72, 橙: 0.48 };
@@ -266,7 +258,7 @@
   var GLB_FURN = {};
   var GLB_SCENE = {};
   var GLB_GAIN = 0.9;
-  var GLB_MAIN = { 红: [202 / 255, 63 / 255, 48 / 255], 蓝: [84 / 255, 159 / 255, 233 / 255], 绿: [79 / 255, 141 / 255, 62 / 255] };
+  var GLB_MAIN = { 红: [202 / 255, 63 / 255, 48 / 255], 黄: [241 / 255, 196 / 255, 15 / 255], 蓝: [84 / 255, 159 / 255, 233 / 255], 绿: [79 / 255, 141 / 255, 62 / 255] };
   function startGreybox() {
     const SLOW = Math.max(1, Number(new URLSearchParams(location.search).get("slow")) || 1);
     try {
@@ -719,7 +711,7 @@
         if (!m) {
           m = SCENE_MATS.pack_tag_mat.clone();
           m.lock = true;
-          const c = COLOR_RGB[color];
+          const c = GLB_MAIN[color];
           const f = c.map((v) => Math.pow(Math.min(1, v * 1.1 * GLB_GAIN), 2.2) / 0.83);
           setFactor(m, f[0], f[1], f[2]);
           TAG_MATS[color] = m;
@@ -1290,7 +1282,7 @@
     const CAM_OFF = new Laya.Vector3(CAM_POS.x - CAM_LOOK.x, CAM_POS.y - CAM_LOOK.y, CAM_POS.z - CAM_LOOK.z);
     const CAM_R = Math.hypot(CAM_OFF.x, CAM_OFF.y, CAM_OFF.z);
     const CAM_HL = Math.hypot(CAM_OFF.x, CAM_OFF.z);
-    const CAM_EL0 = Math.atan2(CAM_OFF.y, CAM_HL);
+    const CAM_EL0 = Math.atan2(CAM_OFF.y, CAM_HL) + 25 * Math.PI / 180;
     function applyCamView() {
       const a = camYaw * Math.PI / 180;
       const hx = (CAM_OFF.x * Math.cos(a) + CAM_OFF.z * Math.sin(a)) / CAM_HL;
