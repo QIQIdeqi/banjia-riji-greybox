@@ -248,6 +248,8 @@
     const heldMeshes = /* @__PURE__ */ new Set();
     const crewBusyAny = () => crewBusyFlags.some(Boolean);
     const idleMover = () => crewBusyFlags.indexOf(false);
+    const stackPickupQ = [];
+    const stackPickupWait = [];
     const ui = new Laya.Sprite();
     ui.name = "UI";
     Laya.stage.addChild(ui);
@@ -272,6 +274,7 @@
       animating = false;
       animGen++;
       crewBusyFlags.fill(false);
+      for (const q of [...stackPickupQ, ...stackPickupWait]) if (q) q.length = 0;
       visualCargo = [null, null, null, null, null];
       for (const m of heldMeshes) {
         if (!m.destroyed) {
@@ -978,49 +981,83 @@
       const mtr = mover.transform;
       crewBusyFlags[moverIdx] = true;
       heldMeshes.add(mesh);
+      const pq = stackPickupQ[si] || (stackPickupQ[si] = []);
+      const ahead = pq.length;
+      const ticket = {};
+      pq.push(ticket);
+      let releasedStack = false;
+      const releaseStack = () => {
+        var _a, _b;
+        if (releasedStack) return;
+        releasedStack = true;
+        const i = pq.indexOf(ticket);
+        if (i < 0) return;
+        pq.splice(i, 1);
+        if (i === 0) (_b = (_a = stackPickupWait[si]) == null ? void 0 : _a.shift()) == null ? void 0 : _b();
+      };
+      const isHead = () => pq[0] === ticket;
+      const stagingFor = (k) => new Laya.Vector3(pile.x + 0.75 * k, 0, pile.z + 0.3 * k);
       const worldP = mesh.destroyed ? new Laya.Vector3(pile.x, 0.3, pile.z) : mesh.transform.position.clone();
+      const k0 = ahead;
+      const firstStop = k0 === 0 ? pile : stagingFor(k0);
+      const afterArrive = () => {
+        if (!live()) return;
+        if (isHead()) {
+          const atPile = Math.abs(mtr.localPositionX - pile.x) < 0.01 && Math.abs(mtr.localPositionZ - pile.z) < 0.01;
+          if (atPile) pickup();
+          else tweenXZ(mtr, pile.x, pile.z, 160, () => live() && pickup());
+          return;
+        }
+        console.log("RR_STAGE", moverIdx, si, Math.round(Laya.timer.currTimer));
+        (stackPickupWait[si] || (stackPickupWait[si] = [])).push(afterArrive);
+      };
       tweenXZ(mtr, door.x, door.z, 180, () => {
-        tweenXZ(mtr, pile.x, pile.z, 220, () => {
-          Laya.Tween.create(mtr).to("localScaleY", 1.15).duration(90).then(() => {
+        tweenXZ(mtr, firstStop.x, firstStop.z, 220, afterArrive);
+      });
+      const pickup = () => {
+        console.log("RR_PICKUP", moverIdx, si, Math.round(Laya.timer.currTimer));
+        Laya.Tween.create(mtr).to("localScaleY", 1.15).duration(90).then(() => {
+          if (!live()) return;
+          spawnPickupPuff(x, Math.max(0.3, worldP.y * 0.5), z);
+          if (!mesh.destroyed) {
+            mesh.removeSelf();
+            mover.addChild(mesh);
+          }
+          if (!mesh.destroyed) {
+            mesh.transform.localPosition = new Laya.Vector3(0.18, 0.55, 0.22);
+            mesh.transform.localScale = new Laya.Vector3(0.45, 0.45, 0.45);
+          }
+          Laya.Tween.create(mtr).to("localScaleY", 1.35).duration(100).then(() => {
             if (!live()) return;
-            spawnPickupPuff(x, Math.max(0.3, worldP.y * 0.5), z);
-            if (!mesh.destroyed) {
-              mesh.removeSelf();
-              mover.addChild(mesh);
-            }
-            if (!mesh.destroyed) {
-              mesh.transform.localPosition = new Laya.Vector3(0.18, 0.55, 0.22);
-              mesh.transform.localScale = new Laya.Vector3(0.45, 0.45, 0.45);
-            }
-            Laya.Tween.create(mtr).to("localScaleY", 1.35).duration(100).then(() => {
-              if (!live()) return;
-              tweenXZ(mtr, door.x, door.z, 200, () => {
-                tweenXZ(mtr, dropStand.x, dropStand.z, 220, () => {
-                  const handWorld = mesh.destroyed ? bay.clone() : mesh.transform.position.clone();
-                  if (!mesh.destroyed) {
-                    mesh.removeSelf();
-                    flyRoot.addChild(mesh);
-                    mesh.transform.position = handWorld;
-                  }
-                  if (mesh.destroyed) {
-                    tweenXZ(mtr, home.x, home.z, 240, () => {
-                      finish();
-                    });
-                    return;
-                  }
-                  const tr = mesh.transform;
-                  Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", 0.26).to("localScaleY", 0.26).to("localScaleZ", 0.26).duration(160).then(() => {
+            tweenXZ(mtr, door.x, door.z, 200, () => {
+              releaseStack();
+              console.log("RR_RELEASE", moverIdx, si, Math.round(Laya.timer.currTimer));
+              tweenXZ(mtr, dropStand.x, dropStand.z, 220, () => {
+                const handWorld = mesh.destroyed ? bay.clone() : mesh.transform.position.clone();
+                if (!mesh.destroyed) {
+                  mesh.removeSelf();
+                  flyRoot.addChild(mesh);
+                  mesh.transform.position = handWorld;
+                }
+                if (mesh.destroyed) {
+                  releaseStack();
+                  tweenXZ(mtr, home.x, home.z, 240, () => {
+                    finish();
+                  });
+                  return;
+                }
+                const tr = mesh.transform;
+                Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", 0.26).to("localScaleY", 0.26).to("localScaleZ", 0.26).duration(160).then(() => {
+                  if (!live()) return;
+                  Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", 0.2).to("localScaleY", 0.18).to("localScaleZ", 0.2).duration(80).then(() => {
                     if (!live()) return;
-                    Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", 0.2).to("localScaleY", 0.18).to("localScaleZ", 0.2).duration(80).then(() => {
-                      if (!live()) return;
-                      if (!mesh.destroyed) {
-                        mesh.removeSelf();
-                        mesh.destroy();
-                      }
-                      tweenXZ(mtr, home.x, home.z, 240, () => {
-                        mtr.localRotationEulerY = 180;
-                        finish();
-                      });
+                    if (!mesh.destroyed) {
+                      mesh.removeSelf();
+                      mesh.destroy();
+                    }
+                    tweenXZ(mtr, home.x, home.z, 240, () => {
+                      mtr.localRotationEulerY = 180;
+                      finish();
                     });
                   });
                 });
@@ -1028,7 +1065,7 @@
             });
           });
         });
-      });
+      };
     }
     function animateRemovals(beforeStacks, beforeMeshes, bayIdx, moverIdx, done) {
       const rem = [];
