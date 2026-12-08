@@ -138,6 +138,20 @@
 
   // src/Main.ts
   var { regClass } = Laya;
+  var COPY = {
+    BTN_RETRY: "重来",
+    BTN_NEXT: "下一关",
+    STATUS_TRUCK: (n) => `货车 ${n}/5`,
+    WIN_L1: "过关！\n清爽多了 ♪",
+    WIN_L2: "过关！\n记得留空位再装车",
+    WIN_LAST: "全部过关！\n房间都搬空了",
+    LOSE: "车装满了\n暂时搬不走的占满了位\n点「重来」再试",
+    L1_BUBBLE_0: "先点下面和房间里同款的家具～",
+    L1_BUBBLE_1: "对啦！露在上面的才能搬走。",
+    L2_BUBBLE_0: "书有点多——先别一口气塞满车。",
+    L2_BUBBLE_WARN: "车上还要留空位哦。",
+    L2_HINT_AFTER_LOSE: "先搬现在拿得到的，再拿书。"
+  };
   var COLOR_RGB = {
     红: [0.906, 0.298, 0.235],
     黄: [0.945, 0.769, 0.059],
@@ -236,7 +250,6 @@
     Laya.stage.addChild(ui);
     const title = makeText("软软整理", 36, "#ffffff");
     const subtitle = makeText("", 20, "#e8e0d5");
-    const hint = makeText("点托盘家具 → 进货车隔间；能搬走就自动清槽", 16, "#b8b0a8");
     const status = makeText("", 22, "#ffffff");
     const banner = makeText("", 46, "#ffffff");
     banner.bold = true;
@@ -245,7 +258,6 @@
     ui.addChild(hud);
     ui.addChild(title);
     ui.addChild(subtitle);
-    ui.addChild(hint);
     ui.addChild(status);
     ui.addChild(banner);
     const trayLayer = new Laya.Sprite();
@@ -286,7 +298,35 @@
       }
       clearChildren(flyRoot);
     }
-    const btnRestart = makeButton("重来", () => {
+    let l1EverLost = false;
+    let l1Beat = 0;
+    let l2IntroDone = false;
+    let l2WarnShown = false;
+    let l2AfterLose = false;
+    const bubble = new Laya.Sprite();
+    bubble.mouseEnabled = false;
+    const bubbleTx = makeText("", 30, "#5a3d1a");
+    bubbleTx.bold = true;
+    bubble.addChild(bubbleTx);
+    ui.addChild(bubble);
+    const showBubble = (text, ms = 0, then) => {
+      bubbleTx.text = text;
+      bubble.visible = true;
+      Laya.timer.clearAll(bubble);
+      if (ms > 0)
+        Laya.timer.once(ms, bubble, () => {
+          bubble.visible = false;
+          then == null ? void 0 : then();
+          renderUI();
+        });
+    };
+    const hideBubble = () => {
+      Laya.timer.clearAll(bubble);
+      bubble.visible = false;
+    };
+    const btnRestart = makeButton(COPY.BTN_RETRY, () => {
+      if (levelIndex === 1 && state.status === "lost") l2AfterLose = true;
+      hideBubble();
       abortAnims();
       state = cloneLevel(LEVELS[levelIndex]);
       flashMsg = "";
@@ -297,7 +337,8 @@
       ensureCrew();
       renderUI();
     });
-    const btnNext = makeButton("下一关", () => {
+    const btnNext = makeButton(COPY.BTN_NEXT, () => {
+      hideBubble();
       abortAnims();
       if (levelIndex < LEVELS.length - 1) {
         levelIndex++;
@@ -1019,6 +1060,11 @@
     }
     function onTrayClick(col) {
       if (state.status !== "playing") return;
+      if (levelIndex === 1 && bubble.visible) hideBubble();
+      if (levelIndex === 0 && l1Beat === 1 && bubble.visible) {
+        l1Beat = 2;
+        hideBubble();
+      }
       const moverIdx = idleMover();
       if (moverIdx < 0) {
         flash("搬工还在路上", 700);
@@ -1031,13 +1077,27 @@
       const beforeMeshes = stackMeshes;
       const ok = clickTray(state, col);
       if (!ok) {
-        flash("槽位满了或这列空了", 800);
+        flash("现在点不动", 800);
         renderUI();
         return;
       }
+      if (state.status === "lost" && levelIndex === 0) l1EverLost = true;
       const stacksChanged = beforeStacks.some((s, i) => s.length !== (state.stacks[i] || []).length);
+      if (levelIndex === 0 && stacksChanged && l1Beat === 0) {
+        l1Beat = 1;
+        showBubble(COPY.L1_BUBBLE_1, 1800, () => {
+          l1Beat = 2;
+        });
+      } else if (levelIndex === 1 && state.status === "playing" && !l2WarnShown) {
+        const tops = new Set(freeTops(state));
+        const stuckGreen = state.slots.filter((c) => c === "绿" && !tops.has("绿")).length;
+        if (stuckGreen >= 3) {
+          l2WarnShown = true;
+          showBubble(COPY.L2_BUBBLE_WARN, 1500);
+        }
+      }
       if (!stacksChanged) {
-        if (state.slots.join(",") !== beforeSlots) flash("进槽了", 400);
+        if (state.slots.join(",") !== beforeSlots) flash("放上车了", 400);
         rebuildTruck();
         renderUI();
         return;
@@ -1084,6 +1144,32 @@
       scene.height = Math.max(220, bottom - top);
       camera.normalizedViewport = new Laya.Viewport(0, top / h, 1, Math.max(220, bottom - top) / h);
     }
+    function layoutBubble(w) {
+      if (state.status !== "playing") {
+        bubble.visible = false;
+        return;
+      }
+      if (levelIndex === 0 && l1Beat === 0 && !bubble.visible) showBubble(COPY.L1_BUBBLE_0);
+      if (levelIndex === 1 && !l2IntroDone) {
+        l2IntroDone = true;
+        showBubble(COPY.L2_BUBBLE_0, 2e3);
+      }
+      if (levelIndex === 1 && l2AfterLose) {
+        l2AfterLose = false;
+        showBubble(COPY.L2_HINT_AFTER_LOSE, 2e3);
+      }
+      if (!bubble.visible) return;
+      const bw = Math.min(w - 80, bubbleTx.textWidth + 64);
+      const bh = 76;
+      bubble.graphics.clear();
+      bubble.graphics.drawRoundRect(0, 0, bw, bh, 28, 28, 28, 28, "#fff6e4", "#c9a56a", 3);
+      bubble.size(bw, bh);
+      bubble.x = (w - bw) / 2;
+      bubble.y = 150;
+      bubbleTx.width = bw;
+      bubbleTx.height = bh;
+      bubbleTx.valign = "middle";
+    }
     function renderUI() {
       const w = W();
       const h = H();
@@ -1093,10 +1179,6 @@
       title.y = 10;
       subtitle.text = "";
       subtitle.visible = false;
-      hint.width = w - 40;
-      hint.x = 20;
-      hint.y = 98;
-      hint.wordWrap = true;
       hud.removeChildren();
       const badge = new Laya.Sprite();
       badge.graphics.drawRoundRect(0, 0, 86, 52, 26, 26, 26, 26, "#f4e3c2", "#c9a56a", 3);
@@ -1125,7 +1207,7 @@
       overlay.removeChildren();
       const trayY = Math.floor(h * 0.66);
       const filled = state.slots.filter((s) => s != null).length;
-      status.text = "货车 " + filled + "/5" + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
+      status.text = COPY.STATUS_TRUCK(filled) + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
       status.visible = state.status === "playing";
       status.width = w;
       status.y = trayY - 40;
@@ -1164,7 +1246,14 @@
       });
       syncTrayIcons(state.tray, cardXs, cardW, trayY + 18, cardH);
       btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won";
-      btnRestart.x = btnNext.visible ? w / 2 - 220 : w / 2 - 105;
+      btnRestart.visible = !btnNext.visible && !(levelIndex === 0 && state.status === "playing" && !l1EverLost);
+      if (btnRestart.visible && btnNext.visible) {
+        btnRestart.x = w / 2 - 220;
+        btnNext.x = w / 2 + 10;
+      } else {
+        btnRestart.x = w / 2 - 105;
+        btnNext.x = w / 2 - 105;
+      }
       btnRestart.y = h - 100;
       btnNext.x = w / 2 + 10;
       btnNext.y = h - 100;
@@ -1175,9 +1264,9 @@
       banner.visible = state.status !== "playing";
       banner.mouseEnabled = false;
       if (state.status === "won") {
-        banner.text = levelIndex < LEVELS.length - 1 ? "过关！\n房间搬空了，点「下一关」" : "全部过关！\n房间都搬空了";
+        banner.text = levelIndex >= LEVELS.length - 1 ? COPY.WIN_LAST : levelIndex === 0 ? COPY.WIN_L1 : COPY.WIN_L2;
       } else if (state.status === "lost") {
-        banner.text = "失败 ✗\n货车 5 个槽都堵死了\n点「重来」再试";
+        banner.text = COPY.LOSE;
       }
       banner.width = w;
       banner.y = Math.floor(h * 0.28);
@@ -1193,6 +1282,8 @@
         if (maskH > 0) mask.graphics.drawRect(0, trayY - 10, w, maskH, "rgba(0,0,0,0.35)");
         overlay.addChild(mask);
       }
+      layoutBubble(w);
+      ui.setChildIndex(bubble, ui.numChildren - 1);
     }
     Laya.stage.on(Laya.Event.RESIZE, null, () => {
       layoutScene3D();
