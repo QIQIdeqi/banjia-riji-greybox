@@ -225,7 +225,12 @@
     const crewRoot = new Laya.Sprite3D("crew");
     scene.addChild(crewRoot);
     let doorPos = { x: 0.4, z: 2.05 };
-    let crewBusy = false;
+    const CREW_N = 4;
+    const crewBusyFlags = [false, false, false, false];
+    let animGen = 0;
+    const heldMeshes = /* @__PURE__ */ new Set();
+    const crewBusyAny = () => crewBusyFlags.some(Boolean);
+    const idleMover = () => crewBusyFlags.indexOf(false);
     const ui = new Laya.Sprite();
     ui.name = "UI";
     Laya.stage.addChild(ui);
@@ -250,7 +255,15 @@
     ui.addChild(overlay);
     function abortAnims() {
       animating = false;
-      crewBusy = false;
+      animGen++;
+      crewBusyFlags.fill(false);
+      for (const m of heldMeshes) {
+        if (!m.destroyed) {
+          m.removeSelf();
+          m.destroy();
+        }
+      }
+      heldMeshes.clear();
       try {
         Laya.Tween.killAll(flyRoot, false);
       } catch (_) {
@@ -407,8 +420,9 @@
       return sp;
     }
     function clearChildren(node) {
-      while (node.numChildren > 0) {
-        const c = node.getChildAt(0);
+      for (let i = node.numChildren - 1; i >= 0; i--) {
+        const c = node.getChildAt(i);
+        if (node === roomRoot && heldMeshes.has(c)) continue;
         c.removeSelf();
         c.destroy();
       }
@@ -836,15 +850,21 @@
       return root;
     }
     function truckHome(side) {
-      return side === 0 ? new Laya.Vector3(-2.45, 0, 3.35) : new Laya.Vector3(2.45, 0, 3.35);
+      const spots = [[-2.45, 3.35], [-3.15, 4.05], [2.45, 3.35], [3.15, 4.05]];
+      const p = spots[side] || spots[0];
+      return new Laya.Vector3(p[0], 0, p[1]);
     }
     function faceToward(tr, x, z) {
       tr.localRotationEulerY = Math.atan2(x - tr.localPositionX, z - tr.localPositionZ) * (180 / Math.PI);
     }
     function tweenXZ(tr, x, z, ms, then) {
       faceToward(tr, x, z);
+      const gen = animGen;
       const tw = Laya.Tween.create(tr).to("localPositionX", x).to("localPositionZ", z).duration(ms);
-      if (then) tw.then(then);
+      if (then) tw.then(() => {
+        if (gen !== animGen) return;
+        then();
+      });
     }
     function spawnPickupPuff(x, y, z) {
       for (let i = 0; i < 6; i++) {
@@ -861,41 +881,41 @@
       }
     }
     function ensureCrew() {
-      if (crewRoot.numChildren < 2) {
-        clearChildren(crewRoot);
-        const a0 = makeMover(0.95, 0.78, 0.62);
-        const b0 = makeMover(0.9, 0.7, 0.55);
-        a0.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
-        b0.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
-        crewRoot.addChild(a0);
-        crewRoot.addChild(b0);
+      const tints = [[0.95, 0.78, 0.62], [0.9, 0.7, 0.55], [0.72, 0.82, 0.95], [0.95, 0.72, 0.8]];
+      while (crewRoot.numChildren < CREW_N) {
+        const m = makeMover(...tints[crewRoot.numChildren]);
+        m.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
+        crewRoot.addChild(m);
       }
-      const a = crewRoot.getChildAt(0);
-      const b = crewRoot.getChildAt(1);
-      if (!crewBusy) {
-        a.transform.localPosition = truckHome(0);
-        b.transform.localPosition = truckHome(1);
-        a.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
-        b.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
+      const crew = [];
+      for (let i = 0; i < CREW_N; i++) {
+        const m = crewRoot.getChildAt(i);
+        if (!crewBusyFlags[i]) {
+          m.transform.localPosition = truckHome(i);
+          m.transform.localScale = new Laya.Vector3(1.35, 1.35, 1.35);
+        }
+        crew.push(m);
       }
-      return [a, b];
+      return crew;
     }
-    function carryOne(mesh, si, bayIdx, done) {
-      const [mover, buddy] = ensureCrew();
-      const home = truckHome(0);
-      const homeB = truckHome(1);
-      buddy.transform.localPosition = homeB;
+    function carryOne(mesh, si, bayIdx, done, moverIdx = 0) {
+      const mover = ensureCrew()[moverIdx];
+      const home = truckHome(moverIdx);
+      const gen = animGen;
+      const live = () => gen === animGen;
       const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
       const door = new Laya.Vector3(doorPos.x, 0, doorPos.z);
       const pile = new Laya.Vector3(x - 0.2, 0, z + 0.25);
       const bay = bayWorldPos(bayIdx);
       const dropStand = new Laya.Vector3(bay.x, 0, 3.15);
       const mtr = mover.transform;
-      crewBusy = true;
+      crewBusyFlags[moverIdx] = true;
+      heldMeshes.add(mesh);
       const worldP = mesh.destroyed ? new Laya.Vector3(pile.x, 0.3, pile.z) : mesh.transform.position.clone();
       tweenXZ(mtr, door.x, door.z, 180, () => {
         tweenXZ(mtr, pile.x, pile.z, 220, () => {
           Laya.Tween.create(mtr).to("localScaleY", 1.15).duration(90).then(() => {
+            if (!live()) return;
             spawnPickupPuff(x, Math.max(0.3, worldP.y * 0.5), z);
             if (!mesh.destroyed) {
               mesh.removeSelf();
@@ -906,6 +926,7 @@
               mesh.transform.localScale = new Laya.Vector3(0.45, 0.45, 0.45);
             }
             Laya.Tween.create(mtr).to("localScaleY", 1.35).duration(100).then(() => {
+              if (!live()) return;
               tweenXZ(mtr, door.x, door.z, 200, () => {
                 tweenXZ(mtr, dropStand.x, dropStand.z, 220, () => {
                   const handWorld = mesh.destroyed ? bay.clone() : mesh.transform.position.clone();
@@ -916,21 +937,25 @@
                   }
                   if (mesh.destroyed) {
                     tweenXZ(mtr, home.x, home.z, 240, () => {
-                      crewBusy = false;
+                      crewBusyFlags[moverIdx] = false;
+                      heldMeshes.delete(mesh);
                       done();
                     });
                     return;
                   }
                   const tr = mesh.transform;
                   Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", 0.26).to("localScaleY", 0.26).to("localScaleZ", 0.26).duration(160).then(() => {
+                    if (!live()) return;
                     Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", 0.2).to("localScaleY", 0.18).to("localScaleZ", 0.2).duration(80).then(() => {
+                      if (!live()) return;
                       if (!mesh.destroyed) {
                         mesh.removeSelf();
                         mesh.destroy();
                       }
                       tweenXZ(mtr, home.x, home.z, 240, () => {
                         mtr.localRotationEulerY = 180;
-                        crewBusy = false;
+                        crewBusyFlags[moverIdx] = false;
+                        heldMeshes.delete(mesh);
                         done();
                       });
                     });
@@ -942,7 +967,7 @@
         });
       });
     }
-    function animateRemovals(beforeStacks, beforeMeshes, bayIdx, done) {
+    function animateRemovals(beforeStacks, beforeMeshes, bayIdx, moverIdx, done) {
       const rem = [];
       for (let si = 0; si < beforeStacks.length; si++) {
         const b = beforeStacks[si];
@@ -953,6 +978,7 @@
         }
       }
       if (rem.length === 0) {
+        crewBusyFlags[moverIdx] = false;
         done();
         return;
       }
@@ -965,7 +991,8 @@
         }
         const r = rem[i++];
         const slot = Math.min(4, bayIdx + (i - 1));
-        carryOne(r.mesh, r.si, slot, next);
+        heldMeshes.add(r.mesh);
+        carryOne(r.mesh, r.si, slot, next, moverIdx);
       };
       next();
     }
@@ -991,7 +1018,13 @@
       }
     }
     function onTrayClick(col) {
-      if (animating || crewBusy || state.status !== "playing") return;
+      if (state.status !== "playing") return;
+      const moverIdx = idleMover();
+      if (moverIdx < 0) {
+        flash("搬工还在路上", 700);
+        renderUI();
+        return;
+      }
       const bayIdx = state.slots.findIndex((s) => s == null);
       const beforeSlots = state.slots.join(",");
       const beforeStacks = state.stacks.map((s) => s.slice());
@@ -1009,9 +1042,9 @@
         renderUI();
         return;
       }
-      animating = true;
+      crewBusyFlags[moverIdx] = true;
       renderUI();
-      animateRemovals(beforeStacks, beforeMeshes, bayIdx < 0 ? 2 : bayIdx, () => {
+      animateRemovals(beforeStacks, beforeMeshes, bayIdx < 0 ? 2 : bayIdx, moverIdx, () => {
         rebuildRoom(true);
         rebuildTruck();
         state.stacks.forEach((stack, si) => {
@@ -1027,11 +1060,10 @@
           fading.forEach((si) => spawnClearFx(si));
           flashCells = [];
           Laya.timer.once(1100, null, () => {
-            if (animating || crewBusy) return;
+            if (crewBusyAny()) return;
             if (flashCells.length === 0 && fading.length) rebuildRoom(true);
           });
         }
-        animating = false;
         renderUI();
       });
     }
@@ -1122,7 +1154,7 @@
         const blk = makeBlock2D(front, cardW, cardH, col.length, false);
         blk.x = x;
         blk.y = y;
-        if (state.status === "playing" && !animating) {
+        if (state.status === "playing") {
           blk.mouseEnabled = true;
           blk.hitArea = new Laya.Rectangle(0, 0, cardW, cardH);
           blk.on(Laya.Event.CLICK, null, () => onTrayClick(ci));
@@ -1152,7 +1184,7 @@
       banner.color = state.status === "lost" ? "#ff6b6b" : "#2ecc71";
       banner.stroke = 6;
       banner.strokeColor = "#111111";
-      trayLayer.mouseEnabled = state.status === "playing" && !animating;
+      trayLayer.mouseEnabled = state.status === "playing";
       if (state.status !== "playing") {
         const mask = new Laya.Sprite();
         mask.mouseEnabled = false;
