@@ -212,6 +212,10 @@
     scene.addChild(truckRoot);
     const flyRoot = new Laya.Sprite3D("fly");
     scene.addChild(flyRoot);
+    const crewRoot = new Laya.Sprite3D("crew");
+    scene.addChild(crewRoot);
+    let doorPos = { x: 1.2, z: -1.2 };
+    let crewBusy = false;
     const ui = new Laya.Sprite();
     ui.name = "UI";
     Laya.stage.addChild(ui);
@@ -243,6 +247,7 @@
       flashCells = [];
       rebuildRoom(true);
       rebuildTruck();
+      ensureCrew();
       renderUI();
     });
     const btnNext = makeButton("下一关", () => {
@@ -255,6 +260,7 @@
         flashCells = [];
         rebuildRoom(true);
         rebuildTruck();
+        ensureCrew();
         renderUI();
       }
     });
@@ -399,6 +405,7 @@
       const main = mat(color, k);
       const dark = mat(color, k * 0.7);
       const light2 = mat(color, Math.min(1.2, k * 1.15));
+      if (freeTop) addColorOutline(root, color);
       switch (color) {
         case "红": {
           boxPart(root, 0.92, 0.32, 0.55, 0, 0.16, 0.05, main);
@@ -445,11 +452,41 @@
         }
       }
       if (freeTop) {
-        root.transform.localScale = new Laya.Vector3(1.08, 1.08, 1.08);
-        const rgb = COLOR_RGB[color] || [1, 1, 1];
-        boxPart(root, CELL * 0.98, 0.035, CELL * 0.98, 0, -0.02, 0, glowMat(Math.min(1, rgb[0] * 1.2 + 0.1), Math.min(1, rgb[1] * 1.2 + 0.1), Math.min(1, rgb[2] * 1.2 + 0.1)));
+        root.transform.localScale = new Laya.Vector3(1.06, 1.06, 1.06);
       }
       return root;
+    }
+    function addColorOutline(root, color) {
+      const rgb = COLOR_RGB[color] || [1, 1, 1];
+      const o = lit(Math.min(1, rgb[0] + 0.4), Math.min(1, rgb[1] + 0.4), Math.min(1, rgb[2] + 0.4), 0.02, 0.02);
+      switch (color) {
+        case "红":
+          boxPart(root, 1.12, 0.3, 0.72, 0, 0.16, 0.05, o);
+          boxPart(root, 1.12, 0.46, 0.32, 0, 0.48, -0.22, o);
+          boxPart(root, 0.28, 0.26, 0.62, -0.4, 0.3, 0.05, o);
+          boxPart(root, 0.28, 0.26, 0.62, 0.4, 0.3, 0.05, o);
+          break;
+        case "黄":
+          boxPart(root, 0.95, 0.6, 0.95, 0, 0.31, 0, o);
+          boxPart(root, 0.98, 0.08, 0.98, 0, 0.64, 0, o);
+          break;
+        case "蓝":
+          cylPart(root, 0.32, 0.08, 0, 0.04, 0, o, 10);
+          cylPart(root, 0.1, 0.45, 0, 0.3, 0, o, 8);
+          const shade = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCone(0.4, 0.3, 10));
+          shade.meshRenderer.sharedMaterial = o;
+          shade.transform.localPosition = new Laya.Vector3(0, 0.68, 0);
+          shade.transform.localRotationEuler = new Laya.Vector3(180, 0, 0);
+          root.addChild(shade);
+          break;
+        case "绿":
+          boxPart(root, 0.9, 0.55, 0.7, 0, 0.3, 0, o);
+          break;
+        default:
+          cylPart(root, 0.42, 0.42, 0, 0.22, 0, o, 10);
+          break;
+      }
+      boxPart(root, CELL * 1.15, 0.035, CELL * 1.15, 0, -0.02, 0, o);
     }
     const STACK_POS = [
       [[-1.5, -1], [0.1, 0.1], [1.6, 1.15]],
@@ -463,30 +500,54 @@
       return { x: -span / 2 + si * (CELL + GAP) + CELL / 2, z: 0 };
     }
     function bayWorldPos(slotIdx) {
-      const bayW = 0.7;
+      const bayW = 0.72;
       const start = -2 * bayW;
-      return new Laya.Vector3(start + slotIdx * bayW, 0.55, 3.55);
+      return new Laya.Vector3(start + slotIdx * bayW, 0.62, 3.65);
     }
     function buildTruckBody() {
       clearChildren(truckRoot);
       bayMeshes = [null, null, null, null, null];
-      const body = matRGB(0.55, 0.68, 0.58);
-      const dark = matRGB(0.22, 0.25, 0.24);
-      const cabin = matRGB(0.62, 0.72, 0.6);
-      boxPart(truckRoot, 3.8, 0.18, 1.6, 0, 0.2, 3.5, body);
-      boxPart(truckRoot, 3.8, 1, 0.12, 0, 0.7, 2.75, body);
-      boxPart(truckRoot, 0.12, 1, 1.5, -1.9, 0.7, 3.5, body);
-      boxPart(truckRoot, 0.12, 1, 1.5, 1.9, 0.7, 3.5, body);
-      boxPart(truckRoot, 3.8, 0.08, 0.08, 0, 1.22, 2.85, dark);
-      boxPart(truckRoot, 1.4, 0.9, 0.9, 0, 0.75, 2.1, cabin);
+      const body = matRGB(0.62, 0.82, 0.72);
+      const bodyDark = matRGB(0.42, 0.62, 0.52);
+      const cream = matRGB(0.95, 0.9, 0.8);
+      const dark = matRGB(0.22, 0.26, 0.28);
+      const tire = matRGB(0.18, 0.18, 0.2);
+      const rim = matRGB(0.75, 0.78, 0.8);
+      boxPart(truckRoot, 3.9, 0.22, 1.75, 0, 0.28, 3.55, body);
+      boxPart(truckRoot, 3.7, 0.08, 1.55, 0, 0.4, 3.6, cream);
+      boxPart(truckRoot, 0.22, 1.05, 1.55, -1.95, 0.85, 3.55, body);
+      boxPart(truckRoot, 0.22, 1.05, 1.55, 1.95, 0.85, 3.55, body);
+      boxPart(truckRoot, 3.9, 1.05, 0.22, 0, 0.85, 2.72, body);
+      boxPart(truckRoot, 1.6, 0.85, 0.85, 0, 0.85, 2.15, bodyDark);
+      boxPart(truckRoot, 1.2, 0.35, 0.12, 0, 1.15, 1.8, cream);
+      boxPart(truckRoot, 3.95, 0.12, 0.18, 0, 1.4, 2.8, bodyDark);
+      boxPart(truckRoot, 0.18, 0.12, 1.6, -1.95, 1.4, 3.5, bodyDark);
+      boxPart(truckRoot, 0.18, 0.12, 1.6, 1.95, 1.4, 3.5, bodyDark);
       for (let i = 0; i < 4; i++) {
-        const x = -1.4 + i * 0.7;
-        boxPart(truckRoot, 0.06, 0.85, 1.35, x, 0.65, 3.55, dark);
+        const x = -1.44 + i * 0.72;
+        boxPart(truckRoot, 0.1, 0.9, 1.4, x, 0.85, 3.6, bodyDark);
       }
       for (let i = 0; i < 5; i++) {
         const p = bayWorldPos(i);
-        boxPart(truckRoot, 0.58, 0.04, 1.2, p.x, 0.32, p.z, dark);
+        boxPart(truckRoot, 0.58, 0.05, 1.25, p.x, 0.42, p.z, cream);
+        boxPart(truckRoot, 0.18, 0.04, 0.18, p.x, 0.46, p.z + 0.45, bodyDark);
       }
+      const wheel = (x, z) => {
+        const w = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(0.28, 0.18, 10));
+        w.meshRenderer.sharedMaterial = tire;
+        w.transform.localPosition = new Laya.Vector3(x, 0.28, z);
+        w.transform.localRotationEuler = new Laya.Vector3(0, 0, 90);
+        truckRoot.addChild(w);
+        const hub = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(0.12, 0.2, 8));
+        hub.meshRenderer.sharedMaterial = rim;
+        hub.transform.localPosition = new Laya.Vector3(x, 0.28, z);
+        hub.transform.localRotationEuler = new Laya.Vector3(0, 0, 90);
+        truckRoot.addChild(hub);
+      };
+      wheel(-1.35, 3.05);
+      wheel(1.35, 3.05);
+      wheel(-1.35, 4.05);
+      wheel(1.35, 4.05);
     }
     function rebuildTruck() {
       for (let i = 0; i < 5; i++) {
@@ -594,6 +655,7 @@
       boxPart(roomRoot, 0.1, 2, 0.12, doorX + doorW / 2, 1, -floorD / 2, wallDark);
       boxPart(roomRoot, doorW, 0.12, 0.12, doorX, 2, -floorD / 2, wallDark);
       boxPart(roomRoot, 0.7, 0.03, 0.7, doorX, 0.01, -floorD / 2 + 0.7, matRGB(0.95, 0.95, 0.85));
+      doorPos = { x: doorX, z: -floorD / 2 + 0.55 };
       boxPart(roomRoot, 0.1, 2, floorD, -floorW / 2, 1, 0, wallMat);
       addDecor(floorW, floorD, doorX, wallDark);
       stacks.forEach((stack, si) => {
@@ -619,6 +681,62 @@
         Laya.Tween.create(t).to("localScaleX", sx).to("localScaleY", sx).to("localScaleZ", sx).duration(160);
       });
     }
+    function makeMover(tintR, tintG, tintB) {
+      const root = new Laya.Sprite3D("mover");
+      const skin = lit(tintR, tintG, tintB, 0.25);
+      const pants = lit(0.25, 0.32, 0.45, 0.2);
+      const hair = lit(0.2, 0.15, 0.12, 0.1);
+      cylPart(root, 0.07, 0.28, -0.06, 0.14, 0, pants, 8);
+      cylPart(root, 0.07, 0.28, 0.06, 0.14, 0, pants, 8);
+      cylPart(root, 0.16, 0.34, 0, 0.42, 0, skin, 10);
+      const head = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(0.14, 8, 8));
+      head.meshRenderer.sharedMaterial = skin;
+      head.transform.localPosition = new Laya.Vector3(0, 0.7, 0);
+      root.addChild(head);
+      boxPart(root, 0.22, 0.08, 0.22, 0, 0.8, 0, hair);
+      return root;
+    }
+    function ensureCrew() {
+      if (crewRoot.numChildren >= 2) {
+        return [crewRoot.getChildAt(0), crewRoot.getChildAt(1)];
+      }
+      clearChildren(crewRoot);
+      const a = makeMover(0.95, 0.78, 0.62);
+      const b = makeMover(0.9, 0.7, 0.55);
+      a.transform.localPosition = new Laya.Vector3(doorPos.x - 0.25, 0, doorPos.z);
+      b.transform.localPosition = new Laya.Vector3(doorPos.x + 0.25, 0, doorPos.z);
+      crewRoot.addChild(a);
+      crewRoot.addChild(b);
+      return [a, b];
+    }
+    function runCrewTo(si, then) {
+      const [a, b] = ensureCrew();
+      const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
+      const homeA = new Laya.Vector3(doorPos.x - 0.25, 0, doorPos.z);
+      const homeB = new Laya.Vector3(doorPos.x + 0.25, 0, doorPos.z);
+      const goA = new Laya.Vector3(x - 0.35, 0, z + 0.15);
+      const goB = new Laya.Vector3(x + 0.35, 0, z + 0.15);
+      crewBusy = true;
+      const run = (m, to, back, delay, last) => {
+        Laya.timer.once(delay, null, () => {
+          const tr = m.transform;
+          Laya.Tween.create(tr).to("localPositionX", to.x).to("localPositionZ", to.z).to("localRotationEulerY", Math.atan2(to.x - tr.localPositionX, to.z - tr.localPositionZ) * (180 / Math.PI)).duration(280).then(() => {
+            Laya.Tween.create(tr).to("localScaleY", 0.9).duration(80).then(() => {
+              Laya.Tween.create(tr).to("localScaleY", 1).duration(80).then(() => {
+                Laya.Tween.create(tr).to("localPositionX", back.x).to("localPositionZ", back.z).duration(320).then(() => {
+                  if (last) {
+                    crewBusy = false;
+                    then();
+                  }
+                });
+              });
+            });
+          });
+        });
+      };
+      run(a, goA, homeA, 0, false);
+      run(b, goB, homeB, 40, true);
+    }
     function animateRemovals(beforeStacks, beforeMeshes, bayIdx, done) {
       const rem = [];
       for (let si = 0; si < beforeStacks.length; si++) {
@@ -636,13 +754,16 @@
       rem.sort((u, v) => v.bi - u.bi);
       let left = rem.length;
       const target = bayWorldPos(bayIdx);
+      const firstSi = rem[0].si;
+      runCrewTo(firstSi, () => {
+      });
       rem.forEach((r, idx) => {
         const mesh = r.mesh;
         const p = mesh.transform.position.clone();
         mesh.removeSelf();
         flyRoot.addChild(mesh);
         mesh.transform.position = p;
-        Laya.timer.once(idx * 50, null, () => {
+        Laya.timer.once(120 + idx * 50, null, () => {
           const tr = mesh.transform;
           const x0 = tr.localPositionX;
           const y0 = tr.localPositionY;
@@ -792,7 +913,7 @@
       status.text = "货车 " + filled + "/5" + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
       status.visible = state.status === "playing";
       status.width = w;
-      status.y = trayY - 88;
+      status.y = trayY - 40;
       const trayPanel = new Laya.Sprite();
       trayPanel.graphics.drawRoundRect(16, trayY - 4, w - 32, 170, 28, 28, 28, 28, "rgba(255,248,235,0.92)", "#d9c4a0", 2);
       trayLayer.addChild(trayPanel);
@@ -822,17 +943,6 @@
         }
         trayLayer.addChild(blk);
       });
-      const slotStrip = new Laya.Sprite();
-      const slotW = 52;
-      const slotGap = 8;
-      const stripW = 5 * (slotW + slotGap) - slotGap;
-      const stripX = (w - stripW) / 2;
-      for (let i = 0; i < 5; i++) {
-        const c = state.slots[i];
-        const sx = stripX + i * (slotW + slotGap);
-        slotStrip.graphics.drawRoundRect(sx, trayY - 52, slotW, 34, 12, 12, 12, 12, c ? rgbToHex(COLOR_RGB[c]) : "#dfe8e2", "#6a8574", 2);
-      }
-      trayLayer.addChild(slotStrip);
       btnRestart.x = w / 2 - 220;
       btnRestart.y = h - 100;
       btnNext.x = w / 2 + 10;
@@ -862,6 +972,7 @@
     buildTruckBody();
     rebuildRoom(true);
     rebuildTruck();
+    ensureCrew();
     renderUI();
   }
   window.$_main_ = () => {
