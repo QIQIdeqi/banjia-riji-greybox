@@ -92,6 +92,20 @@
         ["蓝"]
       ],
       tray: [["绿"], ["绿"], ["绿"], ["绿"], ["绿", "红"], ["黄"], ["蓝"]]
+    },
+    {
+      name: "第3关 · 留一个空位",
+      slotCount: 5,
+      // 顶层 红/黄/蓝；列1 前→后：绿×4、红（沙发压在 4 本书下面）
+      stacks: [["绿", "绿", "绿", "绿", "红"], ["黄"], ["蓝"]],
+      tray: [["绿", "绿", "绿", "绿", "红"], ["黄"], ["蓝"]]
+    },
+    {
+      name: "第4关 · 看看后面压着啥",
+      slotCount: 5,
+      // 绿埋在三堆底层；托盘三列前排全绿，后排红/黄/蓝是正解
+      stacks: [["绿", "红"], ["绿", "黄"], ["绿", "蓝"]],
+      tray: [["绿", "红"], ["绿", "黄"], ["绿", "蓝"]]
     }
   ];
 
@@ -121,6 +135,15 @@
     assert(clickTray(s3, 3), "g3 (added buried green)");
     assert(s3.status === "won", "l2 careful play should win, got " + s3.status);
     assert(s3.tray.every((col) => col.length === 0), "win leaves no tray cards");
+    assert(LEVELS.length === 4, "LEVELS should have 4 levels, got " + LEVELS.length);
+    const s5 = cloneLevel(LEVELS[2]);
+    for (const c of [0, 0, 0, 0]) assert(clickTray(s5, c), "l3 green");
+    assert(s5.slots.filter((s) => s != null).length === 4, "l3 truck should be 4/5 after 4 greens");
+    for (const c of [0, 1, 2]) assert(clickTray(s5, c), "l3 red/yellow/blue");
+    assert(s5.status === "won", "l3 should win, got " + s5.status);
+    const s6 = cloneLevel(LEVELS[3]);
+    for (const c of [0, 0, 1, 1, 2, 2]) assert(clickTray(s6, c), "l4 click " + c);
+    assert(s6.status === "won", "l4 should win, got " + s6.status);
     for (const lv of LEVELS) {
       const cnt = (a) => a.flat().reduce((m, c) => (m[c] = (m[c] || 0) + 1, m), {});
       const r = cnt(lv.stacks), q = cnt(lv.tray);
@@ -152,8 +175,18 @@
     L2_BUBBLE_WARN: "车上还要留空位哦。",
     L2_HINT_AFTER_LOSE: "先搬现在拿得到的，再拿书。",
     LEVEL_TITLE_L1: "整理客厅",
-    LEVEL_TITLE_L2: "别塞满"
+    LEVEL_TITLE_L2: "别塞满",
+    // —— L3/L4（策划 扩关L3L4 §2）——
+    LEVEL_TITLE_L3: "留一个空位",
+    LEVEL_TITLE_L4: "看看后面压着啥",
+    WIN_L3: "过关！\n书再多也别慌，给小车留一格空位，\n等沙发出来救急～",
+    WIN_L4: "过关！\n前面拿不到？点开看看，\n后面压着的才是答案～",
+    LOSE_L3: "小车装满啦，\n下次记得留一格空位哦～",
+    LOSE_L4: "前排暂时搬不走也没关系，\n后面还藏着能搬的～"
   };
+  var LEVEL_TITLE = [COPY.LEVEL_TITLE_L1, COPY.LEVEL_TITLE_L2, COPY.LEVEL_TITLE_L3, COPY.LEVEL_TITLE_L4];
+  var WIN_COPY = [COPY.WIN_L1, COPY.WIN_L2, COPY.WIN_L3, COPY.WIN_L4];
+  var LOSE_COPY = [COPY.LOSE, COPY.LOSE, COPY.LOSE_L3, COPY.LOSE_L4];
   var COLOR_RGB = {
     红: [0.906, 0.298, 0.235],
     黄: [0.945, 0.769, 0.059],
@@ -713,7 +746,11 @@
     }
     const STACK_POS = [
       [[-0.25, -0.25], [0.55, 0.3], [1.25, 0.85]],
+      [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]],
+      [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]],
+      // L3：复用 L2
       [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]]
+      // L4：复用 L2
     ];
     function stackWorldPos(si, n) {
       var _a;
@@ -1267,6 +1304,7 @@
       bubbleTx.valign = "middle";
     }
     function renderUI() {
+      var _a, _b, _c;
       const w = W();
       const h = H();
       layoutScene3D();
@@ -1295,7 +1333,7 @@
       stars.x = w / 2 - 56;
       stars.y = 48;
       hud.addChild(stars);
-      const nameTx = makeText(levelIndex === 0 ? COPY.LEVEL_TITLE_L1 : COPY.LEVEL_TITLE_L2, 22, "#f0e6d8");
+      const nameTx = makeText((_a = LEVEL_TITLE[levelIndex]) != null ? _a : COPY.LEVEL_TITLE_L1, 22, "#f0e6d8");
       nameTx.width = w;
       nameTx.y = 42;
       hud.addChild(nameTx);
@@ -1364,9 +1402,9 @@
       banner.visible = state.status !== "playing";
       banner.mouseEnabled = false;
       if (state.status === "won") {
-        banner.text = levelIndex >= LEVELS.length - 1 ? COPY.WIN_LAST : levelIndex === 0 ? COPY.WIN_L1 : COPY.WIN_L2;
+        banner.text = levelIndex >= LEVELS.length - 1 ? COPY.WIN_LAST : (_b = WIN_COPY[levelIndex]) != null ? _b : COPY.WIN_L1;
       } else if (state.status === "lost") {
-        banner.text = COPY.LOSE;
+        banner.text = (_c = LOSE_COPY[levelIndex]) != null ? _c : COPY.LOSE;
       }
       banner.width = w;
       banner.y = Math.floor(h * 0.28);
