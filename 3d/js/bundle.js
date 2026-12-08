@@ -28,6 +28,26 @@
     if (kind && result) __defProp(target, key, result);
     return result;
   };
+  var __async = (__this, __arguments, generator) => {
+    return new Promise((resolve, reject) => {
+      var fulfilled = (value) => {
+        try {
+          step(generator.next(value));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      var rejected = (value) => {
+        try {
+          step(generator.throw(value));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+      step((generator = generator.apply(__this, __arguments)).next());
+    });
+  };
 
   // src/game/levels.ts
   var LEVELS = [
@@ -228,12 +248,20 @@
   ], Main);
   var MOVER_RES = null;
   function bootMover() {
-    return Laya.loader.load("res/mover.glb").then((r) => {
-      if (!r) throw new Error("mover.glb load failed");
-      MOVER_RES = r;
+    return __async(this, null, function* () {
+      const [mv, sofa, box, lamp, books] = yield Promise.all(["mover", "sofa", "box", "lamp", "books"].map((n) => Laya.loader.load(`res/${n}.glb`)));
+      if (!mv || !sofa || !box || !lamp || !books) throw new Error("glb load failed");
+      GLB_FURN["绿"] = books;
+      MOVER_RES = mv;
+      GLB_FURN["红"] = sofa;
+      GLB_FURN["黄"] = box;
+      GLB_FURN["蓝"] = lamp;
       startGreybox();
     });
   }
+  var GLB_FURN = {};
+  var GLB_GAIN = 0.9;
+  var GLB_MAIN = { 红: [202 / 255, 63 / 255, 48 / 255], 蓝: [84 / 255, 159 / 255, 233 / 255], 绿: [79 / 255, 141 / 255, 62 / 255] };
   function startGreybox() {
     const SLOW = Math.max(1, Number(new URLSearchParams(location.search).get("slow")) || 1);
     try {
@@ -363,6 +391,7 @@
     }
     let l1EverLost = false;
     let l1RedPacked = false;
+    let l1RedClicks = 0;
     let buriedHintShown = false;
     const bubble = new Laya.Sprite();
     bubble.mouseEnabled = false;
@@ -395,6 +424,7 @@
       cleaned = [];
       flashCells = [];
       l1RedPacked = false;
+      l1RedClicks = 0;
       buriedHintShown = false;
       if (levelIndex === 2) showBubble(COPY.L3_INTRO, 2500);
       buildTruckBody();
@@ -515,155 +545,55 @@
       parent.addChild(m);
       return m;
     }
+    function addGlbFurniture(root, color, k, freeTop, dim) {
+      const kp = (dim ? 0.55 : freeTop ? 0.95 : 0.8) * GLB_GAIN;
+      const walk = (n) => {
+        const mr = n.getComponent(Laya.MeshRenderer);
+        if (mr) {
+          if (n.name === "outline_shell") {
+            const rgb = GLB_MAIN[color];
+            const o = color === "黄" ? glowMat(1, 0.93, 0.55) : glowMat(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25));
+            o.cull = Laya.RenderState.CULL_FRONT;
+            mr.sharedMaterial = o;
+            n.active = freeTop;
+          } else {
+            mr.sharedMaterials = mr.sharedMaterials.map((m0) => {
+              const m = m0.clone();
+              const f = Math.pow(m0.name === "pages_mat" ? kp : k * GLB_GAIN * (color === "绿" && freeTop ? 1.25 : 1), 2.2);
+              m.setVector4("u_BaseColorFactor", new Laya.Vector4(f, f, f, 1));
+              if (dim) {
+                const a = Math.min(0.25, 0.18 * Math.pow(GLB_GAIN / 1.15, 2.2)), tex = m.getTexture("u_BaseColorTexture");
+                if (tex) {
+                  m.setTexture("u_EmissionTexture", tex);
+                  m.setDefine(Laya.Shader3D.getDefineByName("EMISSIONMAP"), true);
+                }
+                m.setDefine(Laya.Shader3D.getDefineByName("EMISSION"), true);
+                m.setVector3("u_EmissionFactor", new Laya.Vector3(a, a, a));
+              }
+              return m;
+            });
+          }
+        }
+        for (let i = 0; i < n.numChildren; i++) walk(n.getChildAt(i));
+      };
+      const s = GLB_FURN[color].create();
+      walk(s);
+      root.addChild(s);
+    }
     function makeFurniture(color, dim, freeTop) {
       const root = new Laya.Sprite3D("furn_" + color);
       const k = (dim ? 0.3 : freeTop ? 1.15 : 0.78) * (color === "黄" ? 0.85 : 1);
-      const main = mat(color, k);
-      const dark = mat(color, k * 0.7);
-      const light2 = mat(color, Math.min(1.2, k * 1.15));
-      const wk = Math.min(1.2, k / 0.78);
-      const wood = lit(0.26 * wk, 0.16 * wk, 0.1 * wk, 0.1, 0.1);
-      const ck = Math.min(1, k / 0.78);
-      const cream = lit(0.95 * ck, 0.9 * ck, 0.8 * ck, 0.1, 0.1);
       if (freeTop) {
-        addColorOutline(root, color);
         const blob = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(CELL * 0.95 / 2 / 1.05, 4e-3, 20));
         const bm = glowMat(0.15, 0.1, 0.08);
         bm.albedoColor = new Laya.Color(0.4, 0.29, 0.22, 1);
         blob.meshRenderer.sharedMaterial = bm;
         blob.transform.localPosition = new Laya.Vector3(0, 0.019, 0);
         root.addChild(blob);
+        root.transform.localScale = new Laya.Vector3(1.05, 1.05, 1.05);
       }
-      switch (color) {
-        case "红": {
-          boxPart(root, 0.52, 0.49, 0.26, 0, 0.485, -0.26, main);
-          boxPart(root, 0.66, 0.49, 0.12, 0, 0.485, -0.26, main);
-          cylPart(root, 0.07, 0.49, -0.26, 0.485, -0.32, main, 10);
-          cylPart(root, 0.07, 0.49, -0.26, 0.485, -0.2, main, 10);
-          cylPart(root, 0.07, 0.49, 0.26, 0.485, -0.32, main, 10);
-          cylPart(root, 0.07, 0.49, 0.26, 0.485, -0.2, main, 10);
-          cylPart(root, 0.13, 0.4, 0, 0.73, -0.26, main, 12).transform.localRotationEuler = new Laya.Vector3(0, 0, 90);
-          spherePart(root, 0.13, -0.2, 0.73, -0.26, main, 1, 1, 1, 8);
-          spherePart(root, 0.13, 0.2, 0.73, -0.26, main, 1, 1, 1, 8);
-          boxPart(root, 0.62, 0.125, 0.64, 0, 0.1625, 0.04, dark);
-          boxPart(root, 0.62, 0.25, 0.51, 0, 0.34, 0.095, light2);
-          boxPart(root, 0.5, 0.25, 0.06, 0, 0.34, 0.38, light2);
-          cylPart(root, 0.06, 0.25, -0.25, 0.34, 0.35, light2, 10);
-          cylPart(root, 0.06, 0.25, 0.25, 0.34, 0.35, light2, 10);
-          boxPart(root, 0.135, 0.33, 0.67, -0.3675, 0.265, -0.025, main);
-          cylPart(root, 0.12, 0.7, -0.36, 0.527, 0.01, main, 16).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
-          spherePart(root, 0.12, -0.36, 0.527, 0.36, main, 1, 1, 0.5, 8);
-          boxPart(root, 0.135, 0.33, 0.67, 0.3675, 0.265, -0.025, main);
-          cylPart(root, 0.12, 0.7, 0.36, 0.527, 0.01, main, 16).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
-          spherePart(root, 0.12, 0.36, 0.527, 0.36, main, 1, 1, 0.5, 8);
-          cylPart(root, 0.045, 0.12, -0.32, 0.06, 0.27, wood, 10);
-          cylPart(root, 0.045, 0.12, -0.32, 0.06, -0.25, wood, 10);
-          cylPart(root, 0.045, 0.12, 0.32, 0.06, 0.27, wood, 10);
-          cylPart(root, 0.045, 0.12, 0.32, 0.06, -0.25, wood, 10);
-          break;
-        }
-        case "黄": {
-          boxPart(root, 0.82, 0.14, 0.7, 0, 0.07, 0, dark);
-          boxPart(root, 0.7, 0.14, 0.82, 0, 0.07, 0, dark);
-          cylPart(root, 0.06, 0.14, -0.35, 0.07, -0.35, dark, 12);
-          cylPart(root, 0.06, 0.14, -0.35, 0.07, 0.35, dark, 12);
-          cylPart(root, 0.06, 0.14, 0.35, 0.07, -0.35, dark, 12);
-          cylPart(root, 0.06, 0.14, 0.35, 0.07, 0.35, dark, 12);
-          boxPart(root, 0.82, 0.36, 0.7, 0, 0.32, 0, main);
-          boxPart(root, 0.7, 0.36, 0.82, 0, 0.32, 0, main);
-          cylPart(root, 0.06, 0.36, -0.35, 0.32, -0.35, main, 12);
-          cylPart(root, 0.06, 0.36, -0.35, 0.32, 0.35, main, 12);
-          cylPart(root, 0.06, 0.36, 0.35, 0.32, -0.35, main, 12);
-          cylPart(root, 0.06, 0.36, 0.35, 0.32, 0.35, main, 12);
-          boxPart(root, 0.88, 0.19, 0.76, 0, 0.595, 0, light2);
-          boxPart(root, 0.76, 0.19, 0.88, 0, 0.595, 0, light2);
-          cylPart(root, 0.06, 0.19, -0.38, 0.595, -0.38, light2, 12);
-          cylPart(root, 0.06, 0.19, -0.38, 0.595, 0.38, light2, 12);
-          cylPart(root, 0.06, 0.19, 0.38, 0.595, -0.38, light2, 12);
-          cylPart(root, 0.06, 0.19, 0.38, 0.595, 0.38, light2, 12);
-          boxPart(root, 0.16, 0.012, 0.9, 0, 0.696, 4e-3, cream);
-          boxPart(root, 0.16, 0.27, 0.044, 0, 0.565, 0.432, cream);
-          boxPart(root, 0.22, 0.13, 0.012, -0.18, 0.27, 0.416, cream);
-          break;
-        }
-        case "蓝": {
-          cylPart(root, 0.32, 0.08, 0, 0.04, 0, dark, 16);
-          spherePart(root, 0.25, 0, 0.115, 0, dark, 1, 0.45, 1, 8);
-          cylPart(root, 0.07, 0.51, 0, 0.405, 0, light2, 10);
-          cylPart(root, 0.38, 0.06, 0, 0.65, 0, dark, 16);
-          cylPart(root, 0.35, 0.18, 0, 0.77, 0, main, 16);
-          cylPart(root, 0.28, 0.04, 0, 0.88, 0, light2, 16);
-          break;
-        }
-        case "绿": {
-          const kc = dim ? 0.55 : freeTop ? 0.95 : 0.8;
-          const cream2 = lit(0.95 * kc, 0.9 * kc, 0.8 * kc, 0.1, 0.1);
-          const T = 0.3075, r = T / 2, P = 0.012;
-          const bk = [
-            // [宽, 深, dx, dz, 书体, 书脊]
-            [0.82, 0.6, -0.03, 0.02, dark, main],
-            [0.76, 0.56, 0.04, -0.02, light2, main]
-          ];
-          bk.forEach(([w, d, dx, dz, body, spine], i) => {
-            const yc = T * i + r, xl = dx - w / 2 + r, xr = dx + w / 2;
-            boxPart(root, xr - xl, T, d, (xl + xr) / 2, yc, dz, body);
-            boxPart(root, xr - xl + P, T * 0.3, d + 2 * P, (xl + xr + P) / 2, yc, dz, cream2);
-            cylPart(root, r, d - 6e-3, xl, yc, dz, spine, 10).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
-          });
-          break;
-        }
-        case "紫": {
-          cylPart(root, 0.2, 0.22, 0, 0.11, 0, dark, 10);
-          spherePart(root, 0.28, 0, 0.42, 0, main);
-          break;
-        }
-        default: {
-          cylPart(root, 0.32, 0.4, 0, 0.22, 0, main, 12);
-          cylPart(root, 0.26, 0.08, 0, 0.42, 0, dark, 10);
-          break;
-        }
-      }
-      if (freeTop) root.transform.localScale = new Laya.Vector3(1.05, 1.05, 1.05);
+      addGlbFurniture(root, color, k, freeTop, dim);
       return root;
-    }
-    function addColorOutline(root, color) {
-      const rgb = COLOR_RGB[color] || [1, 1, 1];
-      const W2 = 1.12;
-      let o = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
-      if (color === "红" || color === "黄" || color === "蓝" || color === "绿") {
-        const u = color === "黄" ? glowMat(1, 0.93, 0.55) : glowMat(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25));
-        u.cull = Laya.RenderState.CULL_FRONT;
-        o = u;
-      }
-      switch (color) {
-        case "红":
-          boxPart(root, 0.9744, 0.36, 0.8624, 0, 0.27, 0.028, o);
-          boxPart(root, 0.7392, 0.5, 0.2912, 0, 0.49, -0.2912, o);
-          cylPart(root, 0.135, 0.7392, 0, 0.73, -0.2912, o, 12).transform.localRotationEuler = new Laya.Vector3(0, 0, 90);
-          cylPart(root, 0.135, 0.784, -0.4032, 0.527, 0.0112, o, 14).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
-          cylPart(root, 0.135, 0.784, 0.4032, 0.527, 0.0112, o, 14).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
-          break;
-        case "黄":
-          boxPart(root, 0.88 * W2, 0.19, 0.88 * W2, 0, 0.595, 0, o);
-          boxPart(root, 0.82 * W2, 0.47, 0.82 * W2, 0, 0.265, 0, o);
-          break;
-        case "蓝":
-          cylPart(root, 0.3584, 0.05, 0, 0.055, 0, o, 16);
-          cylPart(root, 0.0784, 0.51, 0, 0.405, 0, o, 10);
-          cylPart(root, 0.4256, 0.08, 0, 0.64, 0, o, 16);
-          cylPart(root, 0.392, 0.24, 0, 0.75, 0, o, 16);
-          break;
-        case "绿": {
-          const T = 0.3075;
-          [[0.82, 0.6, -0.03, 0.02], [0.76, 0.56, 0.04, -0.02]].forEach(
-            ([w, d, dx, dz], i) => boxPart(root, w * W2, T * 0.92, d * W2, dx, T * i + T / 2, dz, o)
-          );
-          break;
-        }
-        default:
-          cylPart(root, 0.4 * W2, 0.5, 0, 0.25, 0, o, 10);
-          break;
-      }
     }
     const STACK_POS = {
       3: [[-0.8, -0.9], [0.9, -0.6], [0.1, 0.75]],
@@ -678,6 +608,13 @@
       if (p) return { x: p[0], z: p[1] };
       const span = n * (CELL + GAP) - GAP;
       return { x: -span / 2 + si * (CELL + GAP) + CELL / 2, z: 0 };
+    }
+    const MOVER_S = 1.2;
+    const MOVER_R = 0.27 * MOVER_S;
+    const FOOT_R = { 红: 0.55, 黄: 0.49, 蓝: 0.43, 绿: 0.45 };
+    function footR(si) {
+      var _a, _b;
+      return (_b = FOOT_R[(_a = state.stacks[si]) == null ? void 0 : _a[0]]) != null ? _b : 0.55;
     }
     function stackWorldPos(si) {
       const p = stackLocalPos(si);
@@ -1030,7 +967,11 @@
       }
     }
     function ensureCrew() {
-      while (crewRoot.numChildren < CREW_N) crewRoot.addChild(makeMover());
+      while (crewRoot.numChildren < CREW_N) {
+        const m = makeMover();
+        m.transform.localScale = new Laya.Vector3(MOVER_S, MOVER_S, MOVER_S);
+        crewRoot.addChild(m);
+      }
       const crew = [];
       for (let i = 0; i < CREW_N; i++) {
         const m = crewRoot.getChildAt(i);
@@ -1062,7 +1003,10 @@
       const live = () => gen === animGen;
       const { x, z } = stackWorldPos(si);
       const door = new Laya.Vector3(doorPos.x, 0, doorPos.z);
-      const pile = new Laya.Vector3(x - 0.2, 0, z + 0.25);
+      const dl = Math.hypot(door.x - x, door.z - z) || 1;
+      const dx = (door.x - x) / dl, dz = (door.z - z) / dl;
+      const R = footR(si) + MOVER_R + 0.08;
+      const pile = new Laya.Vector3(x + dx * R, 0, z + dz * R);
       const bayNow = () => bayWorldPos(Math.max(0, cargo.indexOf(e)));
       const mtr = mover.transform;
       crewBusyFlags[moverIdx] = true;
@@ -1083,7 +1027,7 @@
         if (i === 0) (_b = (_a = stackPickupWait[si]) == null ? void 0 : _a.shift()) == null ? void 0 : _b();
       };
       const isHead = () => pq[0] === ticket;
-      const stagingFor = (k) => new Laya.Vector3(pile.x + 0.75 * k, 0, pile.z + 0.3 * k);
+      const stagingFor = (k) => new Laya.Vector3(pile.x + dx * (2 * MOVER_R + 0.15) * k, 0, pile.z + dz * (2 * MOVER_R + 0.15) * k);
       const worldP = mesh.destroyed ? new Laya.Vector3(pile.x, 0.3, pile.z) : mesh.transform.position.clone();
       const k0 = ahead;
       const firstStop = k0 === 0 ? pile : stagingFor(k0);
@@ -1220,6 +1164,7 @@
         e.pack = ++packSeq;
         cargo.filter((x) => x.c === r.color && !x.pack).forEach((x) => x.pack = e.pack);
       }
+      if (levelIndex === 0 && r.color === "红") l1RedClicks++;
       console.log("RR_CLICK", si, r.color, r.packed ? "PACK" : "-", `car ${state.car.length}/${state.slotCount}`, state.status);
       if (state.status === "lost") {
         lostAt = Date.now();
@@ -1275,12 +1220,13 @@
       flashUntil = Date.now() + ms;
     }
     const VIEW_TOP = 130;
-    const VIEW_BOTTOM_RATIO = 0.72;
+    const BOTTOM_BAR = 200;
+    const viewBottom = () => H() - BOTTOM_BAR;
     function layoutScene3D() {
       const w = W();
       const h = H();
       const top = VIEW_TOP;
-      const bottom = Math.floor(h * VIEW_BOTTOM_RATIO);
+      const bottom = Math.floor(viewBottom());
       scene.x = 0;
       scene.y = top;
       scene.width = w;
@@ -1293,7 +1239,8 @@
         return;
       }
       if (levelIndex === 0) {
-        bubbleTx.text = COPY.L1_STEP[l1RedPacked ? 2 : cargo.some((e) => e.c === "红") ? 1 : 0];
+        const reds = Math.min(3, l1RedClicks);
+        bubbleTx.text = `${COPY.L1_STEP[l1RedPacked ? 2 : reds >= 1 ? 1 : 0]}  ${reds}/3`;
         bubble.visible = true;
         bubbleUntil = 0;
       } else if (bubbleUntil && Date.now() >= bubbleUntil) bubble.visible = false;
@@ -1358,7 +1305,7 @@
       status.text = COPY.STATUS_TRUCK(n, state.slotCount) + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
       status.visible = state.status === "playing";
       status.width = w;
-      status.y = Math.floor(h * VIEW_BOTTOM_RATIO) + 14;
+      status.y = Math.floor(viewBottom()) + 14;
       const endReady = state.status === "won" ? !crewBusyAny() && packing === 0 : state.status === "lost" ? cargo.every((e) => e.mesh) || Date.now() - lostAt >= 2500 : false;
       btnNext.visible = levelIndex < LEVELS2.length - 1 && state.status === "won" && endReady;
       btnRestart.visible = !btnNext.visible && !(levelIndex === 0 && state.status === "playing" && !l1EverLost) && (state.status === "playing" || endReady);
@@ -1429,7 +1376,7 @@
       camera.transform.lookAt(CAM_LOOK, new Laya.Vector3(0, 1, 0));
       const pitchFit = 1 + 0.12 * (Math.abs(camPitch) / PITCH_MAX);
       const yawFit = 1 + YAW_FIT * (Math.abs(camYaw) / YAW_MAX);
-      const aspect = W() / Math.max(220, H() * VIEW_BOTTOM_RATIO - VIEW_TOP);
+      const aspect = W() / Math.max(220, viewBottom() - VIEW_TOP);
       const size = Math.max(camBaseSize, NEED_W / aspect) / camZoom * pitchFit * yawFit;
       camera.orthographicVerticalSize = size;
       const pos = camera.transform.position.clone();
@@ -1451,7 +1398,7 @@
         const c = (_a = Laya.Browser.mainCanvas) == null ? void 0 : _a.source;
         return c && Laya.stage.width ? c.getBoundingClientRect().width / Laya.stage.width : 1;
       };
-      const inRoomView = (y) => y >= VIEW_TOP && y <= H() * VIEW_BOTTOM_RATIO;
+      const inRoomView = (y) => y >= VIEW_TOP && y <= viewBottom();
       const ptrs = /* @__PURE__ */ new Map();
       let yawAtDrag = 0;
       let pitchAtDrag = 0;
