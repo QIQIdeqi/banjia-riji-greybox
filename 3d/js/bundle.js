@@ -579,7 +579,7 @@
       const dark = mat(color, k * 0.7);
       const light2 = mat(color, Math.min(1.2, k * 1.15));
       const wk = Math.min(1.2, k / 0.78);
-      const wood = lit(0.35 * wk, 0.22 * wk, 0.14 * wk, 0.1, 0.1);
+      const wood = lit(0.26 * wk, 0.16 * wk, 0.1 * wk, 0.1, 0.1);
       if (freeTop) {
         addColorOutline(root, color);
         const blob = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(CELL * 0.95 / 2 / 1.05, 4e-3, 20));
@@ -762,14 +762,6 @@
           cylPart(root, 0.4 * W2, 0.5, 0, 0.25, 0, o, 10);
           break;
       }
-      const ring = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
-      const R = CELL * 1.22;
-      const t = 0.09;
-      const e = (R - t) / 2;
-      boxPart(root, R, 0.04, t, 0, 0.025, -e, ring);
-      boxPart(root, R, 0.04, t, 0, 0.025, e, ring);
-      boxPart(root, t, 0.04, R - 2 * t, -e, 0.025, 0, ring);
-      boxPart(root, t, 0.04, R - 2 * t, e, 0.025, 0, ring);
     }
     const STACK_POS = [
       [[-0.25, -0.25], [0.55, 0.3], [1.25, 0.85]],
