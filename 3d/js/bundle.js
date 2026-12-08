@@ -521,7 +521,7 @@
     }
     function makeFurniture(color, dim, freeTop) {
       const root = new Laya.Sprite3D("furn_" + color);
-      const k = dim ? 0.32 : freeTop ? 1.1 : 0.78;
+      const k = dim ? 0.3 : freeTop ? 1.15 : 0.78;
       const main = mat(color, k);
       const dark = mat(color, k * 0.7);
       const light2 = mat(color, Math.min(1.2, k * 1.15));
@@ -651,7 +651,7 @@
     }
     function addColorOutline(root, color) {
       const rgb = COLOR_RGB[color] || [1, 1, 1];
-      const o = lit(Math.min(1, rgb[0] + 0.4), Math.min(1, rgb[1] + 0.4), Math.min(1, rgb[2] + 0.4), 0.02, 0.02);
+      const o = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
       switch (color) {
         case "红":
           spherePart(root, 0.32, 0, 0.32, 0.08, o, 1.7, 0.6, 1.2);
@@ -673,10 +673,17 @@
           cylPart(root, 0.4, 0.5, 0, 0.25, 0, o, 10);
           break;
       }
-      boxPart(root, CELL * 1.15, 0.035, CELL * 1.15, 0, -0.02, 0, o);
+      const ring = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
+      const R = CELL * 1.22;
+      const t = 0.09;
+      const e = (R - t) / 2;
+      boxPart(root, R, 0.04, t, 0, 0.025, -e, ring);
+      boxPart(root, R, 0.04, t, 0, 0.025, e, ring);
+      boxPart(root, t, 0.04, R - 2 * t, -e, 0.025, 0, ring);
+      boxPart(root, t, 0.04, R - 2 * t, e, 0.025, 0, ring);
     }
     const STACK_POS = [
-      [[-0.55, -0.85], [0.55, 0.15], [1.55, 1.05]],
+      [[-0.25, -0.25], [0.55, 0.3], [1.25, 0.85]],
       [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]]
     ];
     function stackWorldPos(si, n) {
@@ -755,42 +762,47 @@
     }
     function addDecor(floorW, floorD, doorX, frameMat) {
       const left = -floorW / 2;
+      const front0 = floorD / 2;
       const right = floorW / 2;
       const back = -floorD / 2;
-      const pot = matRGB(0.78, 0.5, 0.36);
-      const leaf = matRGB(0.36, 0.62, 0.38);
-      const leafLight = matRGB(0.48, 0.72, 0.44);
+      const KD = 0.72;
+      const decoyMat = (r, g, b) => matRGB(r * KD, g * KD, b * KD);
+      const pot = decoyMat(0.78, 0.5, 0.36);
+      const leaf = decoyMat(0.36, 0.62, 0.38);
+      const leafLight = decoyMat(0.48, 0.72, 0.44);
+      const frameDecoy = decoyMat(0.75, 0.58, 0.5);
       const plant = (x, z, s) => {
         cylPart(roomRoot, 0.2 * s, 0.3 * s, x, 0.15 * s, z, pot, 10);
         spherePart(roomRoot, 0.3 * s, x, 0.52 * s, z, leaf);
         spherePart(roomRoot, 0.18 * s, x + 0.16 * s, 0.72 * s, z - 0.05, leafLight);
       };
       plant(left + 0.4, back + 1.55, 0.9);
-      plant(right - 0.35, back + 1.5, 0.75);
-      boxPart(roomRoot, 2.4, 0.02, 1.8, 0.1, 5e-3, 0.35, matRGB(0.85, 0.72, 0.62));
-      const front = floorD / 2;
-      const curtain = matRGB(0.75, 0.55, 0.7);
-      const curtainDark = matRGB(0.6, 0.42, 0.55);
+      plant(right - 0.4, back + 0.55, 0.85);
+      plant(doorX + 0.85, front0 - 0.7, 0.7);
+      boxPart(roomRoot, 2.6, 0.02, 2, 0.15, 5e-3, 0.45, decoyMat(0.85, 0.72, 0.62));
+      const front = front0;
+      const curtain = decoyMat(0.75, 0.55, 0.7);
+      const curtainDark = decoyMat(0.6, 0.42, 0.55);
       boxPart(roomRoot, 0.35, 1.6, 0.06, doorX - 0.95, 1, front - 0.1, curtain);
       boxPart(roomRoot, 0.28, 1.55, 0.05, doorX - 0.65, 0.98, front - 0.12, curtainDark);
-      boxPart(roomRoot, 0.5, 0.08, 0.08, doorX - 0.8, 1.85, front - 0.1, frameMat);
+      boxPart(roomRoot, 0.5, 0.08, 0.08, doorX - 0.8, 1.85, front - 0.1, frameDecoy);
       const pic = (x, w, h, inner) => {
-        boxPart(roomRoot, w + 0.08, h + 0.08, 0.04, x, 1.45, back + 0.07, frameMat);
+        boxPart(roomRoot, w + 0.08, h + 0.08, 0.04, x, 1.45, back + 0.07, frameDecoy);
         boxPart(roomRoot, w, h, 0.02, x, 1.45, back + 0.1, inner);
       };
-      pic(left + 1.35, 0.45, 0.34, matRGB(0.62, 0.78, 0.72));
-      pic(left + 1.95, 0.3, 0.42, matRGB(0.95, 0.82, 0.55));
-      const sheet = matRGB(0.55, 0.72, 0.62);
-      const wood = matRGB(0.62, 0.45, 0.32);
-      const pillow = matRGB(0.92, 0.88, 0.8);
-      boxPart(roomRoot, 1.15, 0.22, 1.9, left + 0.75, 0.2, 0.15, wood);
-      boxPart(roomRoot, 1.05, 0.16, 1.75, left + 0.75, 0.34, 0.15, sheet);
-      spherePart(roomRoot, 0.2, left + 0.75, 0.48, -0.55, pillow, 1.8, 0.7, 0.9);
-      boxPart(roomRoot, 1.15, 0.55, 0.12, left + 0.75, 0.45, -0.85, wood);
-      const shelf = matRGB(0.55, 0.4, 0.28);
-      const bookA = matRGB(0.75, 0.35, 0.35);
-      const bookB = matRGB(0.35, 0.55, 0.75);
-      const bookC = matRGB(0.9, 0.75, 0.35);
+      pic(left + 1.35, 0.45, 0.34, decoyMat(0.62, 0.78, 0.72));
+      pic(left + 1.95, 0.3, 0.42, decoyMat(0.95, 0.82, 0.55));
+      const sheet = decoyMat(0.55, 0.72, 0.62);
+      const wood = decoyMat(0.62, 0.45, 0.32);
+      const pillow = decoyMat(0.92, 0.88, 0.8);
+      boxPart(roomRoot, 1.15, 0.22, 1.9, left + 0.75, 0.2, 0.05, wood);
+      boxPart(roomRoot, 1.05, 0.16, 1.75, left + 0.75, 0.34, 0.05, sheet);
+      spherePart(roomRoot, 0.2, left + 0.75, 0.48, -0.65, pillow, 1.8, 0.7, 0.9);
+      boxPart(roomRoot, 1.15, 0.55, 0.12, left + 0.75, 0.45, -0.95, wood);
+      const shelf = decoyMat(0.55, 0.4, 0.28);
+      const bookA = decoyMat(0.75, 0.35, 0.35);
+      const bookB = decoyMat(0.35, 0.55, 0.75);
+      const bookC = decoyMat(0.9, 0.75, 0.35);
       boxPart(roomRoot, 1.1, 1.35, 0.32, left + 1.55, 0.7, back + 0.38, shelf);
       boxPart(roomRoot, 1, 0.05, 0.26, left + 1.55, 0.35, back + 0.4, wood);
       boxPart(roomRoot, 1, 0.05, 0.26, left + 1.55, 0.7, back + 0.4, wood);
@@ -801,8 +813,8 @@
         boxPart(roomRoot, 0.12, 0.26, 0.22, bx, 0.88, back + 0.48, i % 3 ? bookC : bookA);
         boxPart(roomRoot, 0.12, 0.24, 0.22, bx, 1.22, back + 0.48, i % 2 ? bookB : bookC);
       }
-      const cb = matRGB(0.8, 0.62, 0.38);
-      const cbDark = matRGB(0.66, 0.5, 0.3);
+      const cb = decoyMat(0.8, 0.62, 0.38);
+      const cbDark = decoyMat(0.66, 0.5, 0.3);
       const cx = Math.max(doorX + 1, right - 0.55);
       boxPart(roomRoot, 0.55, 0.4, 0.5, cx, 0.2, back + 0.45, cb);
       boxPart(roomRoot, 0.48, 0.35, 0.45, cx + 0.05, 0.58, back + 0.42, cbDark);
