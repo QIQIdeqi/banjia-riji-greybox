@@ -243,12 +243,36 @@
     ui.addChild(banner);
     const trayLayer = new Laya.Sprite();
     const overlay = new Laya.Sprite();
+    overlay.mouseEnabled = false;
     ui.addChild(trayLayer);
     ui.addChild(overlay);
-    const btnRestart = makeButton("重来", () => {
-      if (animating) return;
-      Laya.Tween.killAll(flyRoot, false);
+    function abortAnims() {
+      animating = false;
+      crewBusy = false;
+      try {
+        Laya.Tween.killAll(flyRoot, false);
+      } catch (_) {
+      }
+      try {
+        for (let i = 0; i < flyRoot.numChildren; i++) {
+          const ch = flyRoot.getChildAt(i);
+          Laya.Tween.killAll(ch, false);
+          Laya.Tween.killAll(ch.transform, false);
+        }
+      } catch (_) {
+      }
+      try {
+        for (let i = 0; i < crewRoot.numChildren; i++) {
+          const ch = crewRoot.getChildAt(i);
+          Laya.Tween.killAll(ch, false);
+          Laya.Tween.killAll(ch.transform, false);
+        }
+      } catch (_) {
+      }
       clearChildren(flyRoot);
+    }
+    const btnRestart = makeButton("重来", () => {
+      abortAnims();
       state = cloneLevel(LEVELS[levelIndex]);
       flashMsg = "";
       cleaned = [];
@@ -259,7 +283,7 @@
       renderUI();
     });
     const btnNext = makeButton("下一关", () => {
-      if (animating) return;
+      abortAnims();
       if (levelIndex < LEVELS.length - 1) {
         levelIndex++;
         state = cloneLevel(LEVELS[levelIndex]);
@@ -270,10 +294,15 @@
         rebuildTruck();
         ensureCrew();
         renderUI();
+      } else {
+        console.warn("btnNext skipped: already last level");
       }
     });
     ui.addChild(btnRestart);
     ui.addChild(btnNext);
+    ui.mouseEnabled = true;
+    btnRestart.mouseEnabled = true;
+    btnNext.mouseEnabled = true;
     function makeText(t, size, color) {
       const tx = new Laya.Text();
       tx.text = t;
@@ -341,9 +370,9 @@
       const sp = new Laya.Sprite();
       const hex = rgbToHex(COLOR_RGB[color] || [0.6, 0.6, 0.6]);
       const g = sp.graphics;
-      g.drawRoundRect(0, 0, w, h, 20, 20, 20, 20, "#fffaf2", dim ? "#999" : "#141414", dim ? 2 : 4);
-      g.drawRoundRect(5, 5, w - 10, h - 10, 16, 16, 16, 16, hex, "#ffffff", 3);
-      drawFurnIcon(g, color, w / 2, h * 0.34, Math.min(w, h) * 0.82);
+      g.drawRoundRect(0, 0, w, h, 20, 20, 20, 20, "rgba(255,250,242,0.02)", dim ? "#999" : "#141414", dim ? 2 : 4);
+      g.drawRoundRect(4, 4, w - 8, h - 8, 16, 16, 16, 16, null, "#ffffff", 3);
+      g.drawRoundRect(8, h - 34, w - 16, 26, 10, 10, 10, 10, hex, "#141414", 2);
       const name = new Laya.Text();
       name.text = FURN_NAME[color] || String(color);
       name.fontSize = Math.max(18, Math.floor(w * 0.22));
@@ -491,6 +520,74 @@
       }
       if (freeTop) root.transform.localScale = new Laya.Vector3(1.05, 1.05, 1.05);
       return root;
+    }
+    let trayIconRoot = null;
+    let trayIconCam = null;
+    function forceUnlit(node) {
+      const walk = (n) => {
+        const mr = n.meshRenderer;
+        if (mr && mr.sharedMaterial) {
+          const src = mr.sharedMaterial;
+          const u = new Laya.UnlitMaterial();
+          const c = src.albedoColor;
+          if (c) u.albedoColor = new Laya.Color(c.r, c.g, c.b, c.a);
+          else u.albedoColor = new Laya.Color(0.85, 0.85, 0.85, 1);
+          mr.sharedMaterial = u;
+        }
+        for (let i = 0; i < n.numChildren; i++) walk(n.getChildAt(i));
+      };
+      walk(node);
+    }
+    function ensureTrayIconCam() {
+      if (trayIconRoot) return;
+      trayIconRoot = new Laya.Sprite3D("trayIcons");
+      trayIconRoot.transform.localPosition = new Laya.Vector3(0, -30, 0);
+      scene.addChild(trayIconRoot);
+      trayIconCam = new Laya.Camera(0, 0.1, 40);
+      trayIconCam.orthographic = true;
+      trayIconCam.orthographicVerticalSize = 1.05;
+      trayIconCam.clearFlag = Laya.CameraClearFlags.SolidColor;
+      trayIconCam.clearColor = new Laya.Color(0.99, 0.97, 0.94, 1);
+      trayIconCam.enableRender = true;
+      scene.addChild(trayIconCam);
+      trayIconCam.transform.position = new Laya.Vector3(1.2, -28.6, 1.5);
+      trayIconCam.transform.lookAt(new Laya.Vector3(0, -29.7, 0), new Laya.Vector3(0, 1, 0));
+    }
+    function syncTrayIcons(cols, cardXs, cardW, trayY, cardH) {
+      ensureTrayIconCam();
+      clearChildren(trayIconRoot);
+      const n = cols.length;
+      if (n === 0) {
+        trayIconCam.enableRender = false;
+        return;
+      }
+      trayIconCam.enableRender = true;
+      const h = H();
+      const w = W();
+      const top = (trayY + 4) / h;
+      const vh = Math.min(0.16, cardH * 0.72 / h);
+      const left = Math.max(0.02, (cardXs[0] + 8) / w);
+      const right = Math.min(0.98, (cardXs[n - 1] + cardW - 8) / w);
+      const vw = Math.max(0.2, right - left);
+      trayIconCam.normalizedViewport = new Laya.Viewport(left, top, vw, vh);
+      const worldHalfH = 0.7;
+      trayIconCam.orthographicVerticalSize = worldHalfH * 2;
+      const aspect = vw * w / Math.max(1e-6, vh * h);
+      const worldHalfW = worldHalfH * aspect;
+      trayIconCam.transform.position = new Laya.Vector3(1.05, -28.7, 1.55);
+      trayIconCam.transform.lookAt(new Laya.Vector3(0, -29.68, 0), new Laya.Vector3(0, 1, 0));
+      cols.forEach((col, i) => {
+        if (!col.length) return;
+        const furn = makeFurniture(col[0], false, false);
+        forceUnlit(furn);
+        const cardCx = cardXs[i] + cardW / 2;
+        const u = (cardCx / w - left) / vw;
+        const x = (u - 0.5) * 2 * worldHalfW;
+        furn.transform.localPosition = new Laya.Vector3(x, 0, 0);
+        const s = n > 5 ? 0.62 : n > 3 ? 0.7 : 0.85;
+        furn.transform.localScale = new Laya.Vector3(s, s, s);
+        trayIconRoot.addChild(furn);
+      });
     }
     function addColorOutline(root, color) {
       const rgb = COLOR_RGB[color] || [1, 1, 1];
@@ -983,19 +1080,21 @@
       status.width = w;
       status.y = trayY - 40;
       const trayPanel = new Laya.Sprite();
-      trayPanel.graphics.drawRoundRect(12, trayY - 8, w - 24, 200, 28, 28, 28, 28, "rgba(255,248,235,0.94)", "#d9c4a0", 2);
+      trayPanel.graphics.drawRoundRect(12, trayY - 8, w - 24, 200, 28, 28, 28, 28, "rgba(255,248,235,0.18)", "#d9c4a0", 2);
       trayLayer.addChild(trayPanel);
       const cols = state.tray.length;
       const cardW = Math.min(110, (w - 40) / cols - 6);
       const cardH = 120;
       const gap = 6;
       const trayStart = (w - (cardW + gap) * cols + gap) / 2;
+      const cardXs = [];
       state.tray.forEach((col, ci) => {
         const x = trayStart + ci * (cardW + gap);
         const y = trayY + 18;
+        cardXs.push(x);
         if (col.length === 0) {
           const empty = new Laya.Sprite();
-          empty.graphics.drawRoundRect(0, 0, cardW, cardH, 20, 20, 20, 20, "#e8ddd0", "#cbb89a", 3);
+          empty.graphics.drawRoundRect(0, 0, cardW, cardH, 20, 20, 20, 20, "rgba(232,221,208,0.35)", "#cbb89a", 3);
           empty.x = x;
           empty.y = y;
           trayLayer.addChild(empty);
@@ -1007,17 +1106,24 @@
         blk.y = y;
         if (state.status === "playing" && !animating) {
           blk.mouseEnabled = true;
+          blk.hitArea = new Laya.Rectangle(0, 0, cardW, cardH);
           blk.on(Laya.Event.CLICK, null, () => onTrayClick(ci));
           blk.graphics.drawRoundRect(-5, -5, cardW + 10, cardH + 10, 22, 22, 22, 22, null, "#ffffff", 5);
         }
         trayLayer.addChild(blk);
       });
+      syncTrayIcons(state.tray, cardXs, cardW, trayY + 18, cardH);
       btnRestart.x = w / 2 - 220;
       btnRestart.y = h - 100;
       btnNext.x = w / 2 + 10;
       btnNext.y = h - 100;
       btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won";
+      btnRestart.mouseEnabled = true;
+      btnNext.mouseEnabled = true;
+      ui.setChildIndex(btnRestart, ui.numChildren - 1);
+      ui.setChildIndex(btnNext, ui.numChildren - 1);
       banner.visible = state.status !== "playing";
+      banner.mouseEnabled = false;
       if (state.status === "won") {
         banner.text = levelIndex < LEVELS.length - 1 ? "过关！\n房间搬空了，点「下一关」" : "全部过关！\n房间都搬空了";
       } else if (state.status === "lost") {
@@ -1028,9 +1134,13 @@
       banner.color = state.status === "lost" ? "#ff6b6b" : "#2ecc71";
       banner.stroke = 6;
       banner.strokeColor = "#111111";
+      trayLayer.mouseEnabled = state.status === "playing" && !animating;
       if (state.status !== "playing") {
         const mask = new Laya.Sprite();
-        mask.graphics.drawRect(0, trayY - 10, w, 220, "rgba(0,0,0,0.35)");
+        mask.mouseEnabled = false;
+        const maskBottom = h - 118;
+        const maskH = Math.max(0, maskBottom - (trayY - 10));
+        if (maskH > 0) mask.graphics.drawRect(0, trayY - 10, w, maskH, "rgba(0,0,0,0.35)");
         overlay.addChild(mask);
       }
     }
