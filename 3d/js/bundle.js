@@ -222,6 +222,7 @@
     regClass("e60XQm7tTY2BwFAdxb8D1g")
   ], Main);
   function startGreybox() {
+    const SLOW = Math.max(1, Number(new URLSearchParams(location.search).get("slow")) || 1);
     try {
       runLogicCheck();
     } catch (e) {
@@ -280,6 +281,14 @@
     let animGen = 0;
     const heldMeshes = /* @__PURE__ */ new Set();
     const crewBusyAny = () => crewBusyFlags.some(Boolean);
+    let crewLogged = -1;
+    const logCrew = () => {
+      const n = crewBusyFlags.filter(Boolean).length;
+      if (n !== crewLogged) {
+        crewLogged = n;
+        console.log(`RR_CREW ${n}/4`);
+      }
+    };
     const idleMover = () => crewBusyFlags.indexOf(false);
     const stackPickupQ = [];
     const stackPickupWait = [];
@@ -307,6 +316,7 @@
       animating = false;
       animGen++;
       crewBusyFlags.fill(false);
+      logCrew();
       for (const q of [...stackPickupQ, ...stackPickupWait]) if (q) q.length = 0;
       visualCargo = [null, null, null, null, null];
       for (const m of heldMeshes) {
@@ -791,7 +801,7 @@
       }
     }
     const STACK_POS = [
-      [[-0.4, -0.3], [0.55, 0.3], [1.25, 0.85]],
+      [[-0.64, -0.3], [0.55, 0.3], [1.25, 0.85]],
       [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]],
       [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]],
       // L3：复用 L2
@@ -994,7 +1004,8 @@
         stackMeshes.push(col);
       });
       const maxH = Math.max(...stacks.map((s) => s.length), 1);
-      camera.orthographicVerticalSize = Math.max(9.6, 7.6 + n * 0.28 + maxH * 0.42);
+      camBaseSize = Math.max(9.6, 7.6 + n * 0.28 + maxH * 0.42);
+      applyCamView();
     }
     function pulseTop(mesh) {
       const t = mesh.transform;
@@ -1029,7 +1040,7 @@
     function tweenXZ(tr, x, z, ms, then) {
       faceToward(tr, x, z);
       const gen = animGen;
-      const tw = Laya.Tween.create(tr).to("localPositionX", x).to("localPositionZ", z).duration(ms);
+      const tw = Laya.Tween.create(tr).to("localPositionX", x).to("localPositionZ", z).duration(ms * SLOW);
       if (then) tw.then(() => {
         if (gen !== animGen) return;
         then();
@@ -1043,7 +1054,7 @@
         p.transform.localPosition = new Laya.Vector3(x + Math.cos(ang) * 0.12, y + 0.2, z + Math.sin(ang) * 0.12);
         flyRoot.addChild(p);
         const tr = p.transform;
-        Laya.Tween.create(tr).to("localPositionX", x + Math.cos(ang) * 0.55).to("localPositionY", y + 0.55).to("localPositionZ", z + Math.sin(ang) * 0.55).to("localScaleX", 0.04).to("localScaleY", 0.04).to("localScaleZ", 0.04).duration(280).then(() => {
+        Laya.Tween.create(tr).to("localPositionX", x + Math.cos(ang) * 0.55).to("localPositionY", y + 0.55).to("localPositionZ", z + Math.sin(ang) * 0.55).to("localScaleX", 0.04).to("localScaleY", 0.04).to("localScaleZ", 0.04).duration(280 * SLOW).then(() => {
           p.removeSelf();
           p.destroy();
         });
@@ -1090,6 +1101,7 @@
         if (finished) return;
         finished = true;
         crewBusyFlags[moverIdx] = false;
+        logCrew();
         heldMeshes.delete(mesh);
         done();
       };
@@ -1101,6 +1113,7 @@
       const dropStand = new Laya.Vector3(bay.x, 0, 3.15);
       const mtr = mover.transform;
       crewBusyFlags[moverIdx] = true;
+      logCrew();
       heldMeshes.add(mesh);
       const pq = stackPickupQ[si] || (stackPickupQ[si] = []);
       const ahead = pq.length;
@@ -1137,7 +1150,7 @@
       });
       const pickup = () => {
         console.log("RR_PICKUP", moverIdx, si, Math.round(Laya.timer.currTimer));
-        Laya.Tween.create(mtr).to("localScaleY", 1.15).duration(90).then(() => {
+        Laya.Tween.create(mtr).to("localScaleY", 1.15).duration(90 * SLOW).then(() => {
           if (!live()) return;
           spawnPickupPuff(x, Math.max(0.3, worldP.y * 0.5), z);
           if (!mesh.destroyed) {
@@ -1148,7 +1161,7 @@
             mesh.transform.localPosition = new Laya.Vector3(0.18, 0.55, 0.22);
             mesh.transform.localScale = new Laya.Vector3(0.45, 0.45, 0.45);
           }
-          Laya.Tween.create(mtr).to("localScaleY", 1.35).duration(100).then(() => {
+          Laya.Tween.create(mtr).to("localScaleY", 1.35).duration(100 * SLOW).then(() => {
             if (!live()) return;
             tweenXZ(mtr, door.x, door.z, 200, () => {
               releaseStack();
@@ -1169,9 +1182,9 @@
                   return;
                 }
                 const tr = mesh.transform;
-                Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", 0.26).to("localScaleY", 0.26).to("localScaleZ", 0.26).duration(160).then(() => {
+                Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", 0.26).to("localScaleY", 0.26).to("localScaleZ", 0.26).duration(160 * SLOW).then(() => {
                   if (!live()) return;
-                  Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", 0.2).to("localScaleY", 0.18).to("localScaleZ", 0.2).duration(80).then(() => {
+                  Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", 0.2).to("localScaleY", 0.18).to("localScaleZ", 0.2).duration(80 * SLOW).then(() => {
                     if (!live()) return;
                     if (!mesh.destroyed) {
                       mesh.removeSelf();
@@ -1202,6 +1215,7 @@
       }
       if (rem.length === 0) {
         crewBusyFlags[moverIdx] = false;
+        logCrew();
         done();
         return;
       }
@@ -1225,6 +1239,7 @@
       const helper = rem.length > 1 ? idleMover() : -1;
       if (helper >= 0) {
         crewBusyFlags[helper] = true;
+        logCrew();
         active++;
         pull(helper);
       }
@@ -1260,6 +1275,7 @@
       }
       const moverIdx = idleMover();
       if (moverIdx < 0) {
+        console.log("RR_BUSY_REJECT");
         flash("搬工还在路上", 700);
         renderUI();
         return;
@@ -1297,6 +1313,7 @@
         return;
       }
       crewBusyFlags[moverIdx] = true;
+      logCrew();
       const shown = beforeSlots.split(",").map((c, i) => c || visualCargo[i]);
       if (bayIdx >= 0 && shown[bayIdx] == null) shown[bayIdx] = clickedCard;
       visualCargo = shown;
@@ -1401,7 +1418,7 @@
       hud.addChild(stars);
       const nameTx = makeText((_a = LEVEL_TITLE[levelIndex]) != null ? _a : COPY.LEVEL_TITLE_L1, 22, "#f0e6d8");
       nameTx.width = w;
-      nameTx.y = 42;
+      nameTx.y = 80;
       hud.addChild(nameTx);
       trayLayer.removeChildren();
       overlay.removeChildren();
@@ -1449,8 +1466,9 @@
         trayLayer.addChild(blk);
       });
       syncTrayIcons(state.tray, cardXs, cardW, trayY + 18, cardH);
-      btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won";
-      btnRestart.visible = !btnNext.visible && !(levelIndex === 0 && state.status === "playing" && !l1EverLost);
+      const endReady = state.status !== "playing" && !crewBusyAny();
+      btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won" && endReady;
+      btnRestart.visible = !btnNext.visible && !(levelIndex === 0 && state.status === "playing" && !l1EverLost) && (state.status === "playing" || endReady);
       if (btnRestart.visible && btnNext.visible) {
         btnRestart.x = w / 2 - 220;
         btnNext.x = w / 2 + 10;
@@ -1488,6 +1506,134 @@
       }
       layoutBubble(w);
       ui.setChildIndex(bubble, ui.numChildren - 1);
+    }
+    const CAM_POS = new Laya.Vector3(-0.76, 9.4, 9.88);
+    const CAM_LOOK = new Laya.Vector3(0.38, 0.9, 0.6);
+    const YAW_MAX = 35;
+    const ZOOM_MIN = 0.8;
+    const ZOOM_MAX = 1.6;
+    const DRAG_PX = 8;
+    let camBaseSize = camera.orthographicVerticalSize;
+    let camYaw = 0;
+    let camZoom = 1;
+    let camResetTween = false;
+    function applyCamView() {
+      const a = camYaw * Math.PI / 180;
+      const ox = CAM_POS.x - CAM_LOOK.x;
+      const oz = CAM_POS.z - CAM_LOOK.z;
+      camera.transform.position = new Laya.Vector3(
+        CAM_LOOK.x + ox * Math.cos(a) + oz * Math.sin(a),
+        CAM_POS.y,
+        CAM_LOOK.z - ox * Math.sin(a) + oz * Math.cos(a)
+      );
+      camera.transform.lookAt(CAM_LOOK, new Laya.Vector3(0, 1, 0));
+      camera.orthographicVerticalSize = camBaseSize / camZoom;
+    }
+    {
+      const cssPerStage = () => {
+        var _a;
+        const c = (_a = Laya.Browser.mainCanvas) == null ? void 0 : _a.source;
+        return c && Laya.stage.width ? c.getBoundingClientRect().width / Laya.stage.width : 1;
+      };
+      const inRoomView = (y) => y >= VIEW_TOP && y <= H() * VIEW_BOTTOM_RATIO;
+      const ptrs = /* @__PURE__ */ new Map();
+      let yawAtDrag = 0;
+      let pinchD0 = 0;
+      let zoomAtPinch = 1;
+      let lastTapT = 0;
+      let lastTapX = 0;
+      let lastTapY = 0;
+      const roomPtrs = () => [...ptrs.values()].filter((p) => p.room);
+      const pinchDist = (ps) => Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+      Laya.stage.on(Laya.Event.MOUSE_DOWN, null, (e) => {
+        const x = e.stageX;
+        const y = e.stageY;
+        const room = inRoomView(y);
+        ptrs.set(e.touchId, { x0: x, y0: y, x, y, room, dragged: false });
+        const rp = roomPtrs();
+        if (rp.length >= 2) {
+          pinchD0 = pinchDist(rp);
+          zoomAtPinch = camZoom;
+          for (const p of rp) p.dragged = true;
+          for (const [id, p] of ptrs) if (p.room) Laya.InputManager.cancelClick(id);
+        } else if (room) {
+          yawAtDrag = camYaw;
+        }
+      });
+      Laya.stage.on(Laya.Event.MOUSE_MOVE, null, () => {
+        for (const t of Laya.InputManager.touches) {
+          const p = ptrs.get(t.touchId);
+          if (p) {
+            p.x = t.pos.x;
+            p.y = t.pos.y;
+          }
+        }
+        const rp = roomPtrs();
+        if (rp.length >= 2) {
+          if (pinchD0 > 0) {
+            camResetTween = false;
+            camZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoomAtPinch * pinchDist(rp) / pinchD0));
+            applyCamView();
+          }
+          return;
+        }
+        if (rp.length === 1) {
+          const p = rp[0];
+          const thr = DRAG_PX / cssPerStage();
+          if (!p.dragged && Math.hypot(p.x - p.x0, p.y - p.y0) > thr) {
+            p.dragged = true;
+            p.x0 = p.x;
+            yawAtDrag = camYaw;
+            for (const [id, q] of ptrs) if (q === p) Laya.InputManager.cancelClick(id);
+          }
+          if (p.dragged) {
+            camResetTween = false;
+            camYaw = Math.max(-YAW_MAX, Math.min(YAW_MAX, yawAtDrag + (p.x - p.x0) * (YAW_MAX / (W() * 0.5))));
+            applyCamView();
+          }
+        }
+      });
+      Laya.stage.on(Laya.Event.MOUSE_UP, null, (e) => {
+        const p = ptrs.get(e.touchId);
+        ptrs.delete(e.touchId);
+        const live = new Set(Laya.InputManager.touches.map((t) => t.touchId));
+        for (const id of [...ptrs.keys()]) if (!live.has(id)) ptrs.delete(id);
+        if (!p) return;
+        const rp = roomPtrs();
+        if (rp.length === 1) {
+          rp[0].x0 = rp[0].x;
+          rp[0].dragged = true;
+          yawAtDrag = camYaw;
+        }
+        if (p.room && !p.dragged && ptrs.size === 0) {
+          const now = Laya.timer.currTimer;
+          const thr = DRAG_PX * 3 / cssPerStage();
+          if (now - lastTapT < 600 && Math.hypot(p.x - lastTapX, p.y - lastTapY) < thr) {
+            lastTapT = 0;
+            camResetTween = true;
+            Laya.timer.frameLoop(1, null, resetStep);
+          } else {
+            lastTapT = now;
+            lastTapX = p.x;
+            lastTapY = p.y;
+          }
+        }
+      });
+      const resetStep = () => {
+        if (!camResetTween) {
+          Laya.timer.clear(null, resetStep);
+          return;
+        }
+        camYaw *= 0.8;
+        camZoom = 1 + (camZoom - 1) * 0.8;
+        if (Math.abs(camYaw) < 0.05 && Math.abs(camZoom - 1) < 2e-3) {
+          camYaw = 0;
+          camZoom = 1;
+          camResetTween = false;
+          Laya.timer.clear(null, resetStep);
+        }
+        applyCamView();
+      };
     }
     Laya.stage.on(Laya.Event.RESIZE, null, () => {
       layoutScene3D();
