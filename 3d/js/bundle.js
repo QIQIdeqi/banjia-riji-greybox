@@ -146,9 +146,18 @@
     紫: [0.608, 0.349, 0.714],
     橙: [0.902, 0.494, 0.133]
   };
-  var BOX = 0.9;
-  var GAP = 0.15;
-  var LIFT = 0.18;
+  var FURN_NAME = {
+    红: "沙发",
+    黄: "纸箱",
+    蓝: "台灯",
+    绿: "书堆",
+    紫: "盆栽",
+    橙: "筐"
+  };
+  var CELL = 1;
+  var GAP = 0.12;
+  var LIFT = 0.14;
+  var ITEM_H = 0.92;
   var Main = class extends Laya.Script {
     onStart() {
       startGreybox();
@@ -171,36 +180,38 @@
     let flashUntil = 0;
     let animating = false;
     let stackMeshes = [];
+    let bayMeshes = [null, null, null, null, null];
     const scene = new Laya.Scene3D();
     scene.name = "Room3D";
     Laya.stage.addChild(scene);
     const camera = new Laya.Camera(0, 0.1, 100);
     camera.orthographic = true;
-    camera.orthographicVerticalSize = 9;
+    camera.orthographicVerticalSize = 11;
     camera.clearFlag = Laya.CameraClearFlags.SolidColor;
     camera.clearColor = new Laya.Color(0.173, 0.243, 0.314, 1);
     scene.addChild(camera);
-    camera.transform.position = new Laya.Vector3(6.5, 9.5, 6.5);
-    camera.transform.lookAt(new Laya.Vector3(0, 0.8, 0), new Laya.Vector3(0, 1, 0));
-    scene.ambientColor = new Laya.Color(0.55, 0.55, 0.6);
+    camera.transform.position = new Laya.Vector3(7.2, 10.2, 7.8);
+    camera.transform.lookAt(new Laya.Vector3(0, 1, 1.2), new Laya.Vector3(0, 1, 0));
+    scene.ambientColor = new Laya.Color(0.58, 0.56, 0.55);
     const lightNode = new Laya.Sprite3D("dirLight");
     const light = lightNode.addComponent(Laya.DirectionLightCom);
-    light.color = new Laya.Color(1, 1, 1);
-    light.intensity = 0.85;
-    lightNode.transform.localRotationEuler = new Laya.Vector3(-40, 40, 0);
+    light.color = new Laya.Color(1, 0.98, 0.94);
+    light.intensity = 0.9;
+    lightNode.transform.localRotationEuler = new Laya.Vector3(-42, 35, 0);
     scene.addChild(lightNode);
     const roomRoot = new Laya.Sprite3D("room");
     scene.addChild(roomRoot);
+    const truckRoot = new Laya.Sprite3D("truck");
+    scene.addChild(truckRoot);
     const flyRoot = new Laya.Sprite3D("fly");
     scene.addChild(flyRoot);
     const ui = new Laya.Sprite();
     ui.name = "UI";
-    ui.mouseThrough = false;
     Laya.stage.addChild(ui);
     const title = makeText("软软整理", 40, "#ffffff");
     const subtitle = makeText("", 22, "#dddddd");
-    const hint = makeText("点托盘最前面的颜色 → 进货车槽；能搬走就自动清槽", 18, "#bbbbbb");
-    const status = makeText("", 26, "#ffffff");
+    const hint = makeText("点托盘家具 → 进货车隔间；能搬走就自动清槽", 18, "#bbbbbb");
+    const status = makeText("", 24, "#ffffff");
     const banner = makeText("", 48, "#ffffff");
     banner.bold = true;
     banner.leading = 12;
@@ -209,10 +220,8 @@
     ui.addChild(hint);
     ui.addChild(status);
     ui.addChild(banner);
-    const slotLayer = new Laya.Sprite();
     const trayLayer = new Laya.Sprite();
     const overlay = new Laya.Sprite();
-    ui.addChild(slotLayer);
     ui.addChild(trayLayer);
     ui.addChild(overlay);
     const btnRestart = makeButton("重来", () => {
@@ -222,6 +231,7 @@
       state = cloneLevel(LEVELS[levelIndex]);
       flashMsg = "";
       rebuildRoom(true);
+      rebuildTruck();
       renderUI();
     });
     const btnNext = makeButton("下一关", () => {
@@ -231,6 +241,7 @@
         state = cloneLevel(LEVELS[levelIndex]);
         flashMsg = "";
         rebuildRoom(true);
+        rebuildTruck();
         renderUI();
       }
     });
@@ -266,13 +277,17 @@
       sp.on(Laya.Event.CLICK, sp, onClick);
       return sp;
     }
+    function rgbToHex(rgb) {
+      const c = (n) => Math.round(n * 255).toString(16).padStart(2, "0");
+      return `#${c(rgb[0])}${c(rgb[1])}${c(rgb[2])}`;
+    }
     function makeBlock2D(color, w, h, label, dim) {
       const sp = new Laya.Sprite();
       const hex = rgbToHex(COLOR_RGB[color] || [0.6, 0.6, 0.6]);
       sp.graphics.drawRect(0, 0, w, h, hex, dim ? "#666666" : "#111111", dim ? 1 : 3);
       const tx = new Laya.Text();
-      tx.text = label || color;
-      tx.fontSize = Math.min(28, Math.floor(h * 0.45));
+      tx.text = label || FURN_NAME[color] || color;
+      tx.fontSize = Math.min(26, Math.floor(h * 0.38));
       tx.color = "#111111";
       tx.bold = true;
       tx.width = w;
@@ -282,10 +297,6 @@
       sp.addChild(tx);
       sp.size(w, h);
       return sp;
-    }
-    function rgbToHex(rgb) {
-      const c = (n) => Math.round(n * 255).toString(16).padStart(2, "0");
-      return `#${c(rgb[0])}${c(rgb[1])}${c(rgb[2])}`;
     }
     function clearChildren(node) {
       while (node.numChildren > 0) {
@@ -298,77 +309,199 @@
       const rgb = COLOR_RGB[color] || [0.6, 0.6, 0.6];
       return new Laya.Color(Math.min(1, rgb[0] * k), Math.min(1, rgb[1] * k), Math.min(1, rgb[2] * k), 1);
     }
-    function makeCube(color, dim, freeTop) {
-      const mesh = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(BOX, BOX, BOX), "cube");
-      const mat = new Laya.UnlitMaterial();
-      mat.albedoColor = tint(color, dim ? 0.3 : freeTop ? 1.12 : 0.78);
-      mesh.meshRenderer.sharedMaterial = mat;
-      if (freeTop) {
-        mesh.transform.localScale = new Laya.Vector3(1.1, 1.1, 1.1);
-        const ring = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(BOX * 1.25, 0.06, BOX * 1.25));
-        const rm = new Laya.UnlitMaterial();
-        rm.albedoColor = new Laya.Color(1, 1, 1, 1);
-        ring.meshRenderer.sharedMaterial = rm;
-        ring.transform.localPosition = new Laya.Vector3(0, -BOX / 2 - 0.02, 0);
-        mesh.addChild(ring);
+    function mat(color, k) {
+      const m = new Laya.UnlitMaterial();
+      m.albedoColor = tint(color, k);
+      return m;
+    }
+    function matRGB(r, g, b) {
+      const m = new Laya.UnlitMaterial();
+      m.albedoColor = new Laya.Color(r, g, b, 1);
+      return m;
+    }
+    function boxPart(parent, sx, sy, sz, x, y, z, material) {
+      const m = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(sx, sy, sz));
+      m.meshRenderer.sharedMaterial = material;
+      m.transform.localPosition = new Laya.Vector3(x, y, z);
+      parent.addChild(m);
+      return m;
+    }
+    function cylPart(parent, radius, height, x, y, z, material, slices = 12) {
+      const m = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(radius, height, slices));
+      m.meshRenderer.sharedMaterial = material;
+      m.transform.localPosition = new Laya.Vector3(x, y, z);
+      parent.addChild(m);
+      return m;
+    }
+    function makeFurniture(color, dim, freeTop) {
+      const root = new Laya.Sprite3D("furn_" + color);
+      const k = dim ? 0.32 : freeTop ? 1.1 : 0.78;
+      const main = mat(color, k);
+      const dark = mat(color, k * 0.7);
+      const light2 = mat(color, Math.min(1.2, k * 1.15));
+      switch (color) {
+        case "红": {
+          boxPart(root, 0.92, 0.32, 0.55, 0, 0.16, 0.05, main);
+          boxPart(root, 0.92, 0.48, 0.16, 0, 0.48, -0.22, dark);
+          boxPart(root, 0.12, 0.28, 0.5, -0.4, 0.3, 0.05, light2);
+          boxPart(root, 0.12, 0.28, 0.5, 0.4, 0.3, 0.05, light2);
+          break;
+        }
+        case "黄": {
+          boxPart(root, 0.72, 0.62, 0.72, 0, 0.31, 0, main);
+          boxPart(root, 0.76, 0.06, 0.76, 0, 0.64, 0, dark);
+          boxPart(root, 0.08, 0.5, 0.08, 0, 0.35, 0.36, light2);
+          break;
+        }
+        case "蓝": {
+          cylPart(root, 0.22, 0.08, 0, 0.04, 0, dark, 10);
+          cylPart(root, 0.04, 0.45, 0, 0.3, 0, light2, 8);
+          const shade = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCone(0.28, 0.32, 10));
+          shade.meshRenderer.sharedMaterial = main;
+          shade.transform.localPosition = new Laya.Vector3(0, 0.68, 0);
+          shade.transform.localRotationEuler = new Laya.Vector3(180, 0, 0);
+          root.addChild(shade);
+          break;
+        }
+        case "绿": {
+          boxPart(root, 0.7, 0.14, 0.5, 0.02, 0.07, 0, main);
+          boxPart(root, 0.66, 0.14, 0.48, -0.04, 0.22, 0.02, dark);
+          boxPart(root, 0.72, 0.14, 0.52, 0.03, 0.37, -0.02, light2);
+          boxPart(root, 0.68, 0.14, 0.5, -0.02, 0.52, 0.01, main);
+          break;
+        }
+        case "紫": {
+          cylPart(root, 0.2, 0.22, 0, 0.11, 0, dark, 10);
+          const leaf = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(0.28, 8, 8));
+          leaf.meshRenderer.sharedMaterial = main;
+          leaf.transform.localPosition = new Laya.Vector3(0, 0.42, 0);
+          root.addChild(leaf);
+          break;
+        }
+        default: {
+          cylPart(root, 0.32, 0.4, 0, 0.22, 0, main, 12);
+          cylPart(root, 0.26, 0.08, 0, 0.42, 0, dark, 10);
+          break;
+        }
       }
-      return mesh;
+      if (freeTop) {
+        root.transform.localScale = new Laya.Vector3(1.06, 1.06, 1.06);
+        const ring = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(CELL * 0.95, 0.05, CELL * 0.95));
+        ring.meshRenderer.sharedMaterial = matRGB(1, 1, 1);
+        ring.transform.localPosition = new Laya.Vector3(0, -0.01, 0);
+        root.addChild(ring);
+      }
+      return root;
     }
     function stackWorldX(si, n) {
-      const span = n * (BOX + GAP) - GAP;
-      return -span / 2 + si * (BOX + GAP) + BOX / 2;
+      const span = n * (CELL + GAP) - GAP;
+      return -span / 2 + si * (CELL + GAP) + CELL / 2;
     }
-    function rebuildRoom(hard) {
+    function bayWorldPos(slotIdx) {
+      const bayW = 0.7;
+      const start = -2 * bayW;
+      return new Laya.Vector3(start + slotIdx * bayW, 0.55, 3.55);
+    }
+    function buildTruckBody() {
+      clearChildren(truckRoot);
+      bayMeshes = [null, null, null, null, null];
+      const body = matRGB(0.55, 0.68, 0.58);
+      const dark = matRGB(0.22, 0.25, 0.24);
+      const cabin = matRGB(0.62, 0.72, 0.6);
+      boxPart(truckRoot, 3.8, 0.18, 1.6, 0, 0.2, 3.5, body);
+      boxPart(truckRoot, 3.8, 1, 0.12, 0, 0.7, 2.75, body);
+      boxPart(truckRoot, 0.12, 1, 1.5, -1.9, 0.7, 3.5, body);
+      boxPart(truckRoot, 0.12, 1, 1.5, 1.9, 0.7, 3.5, body);
+      boxPart(truckRoot, 3.8, 0.08, 0.08, 0, 1.22, 2.85, dark);
+      boxPart(truckRoot, 1.4, 0.9, 0.9, 0, 0.75, 2.1, cabin);
+      for (let i = 0; i < 4; i++) {
+        const x = -1.4 + i * 0.7;
+        boxPart(truckRoot, 0.06, 0.85, 1.35, x, 0.65, 3.55, dark);
+      }
+      for (let i = 0; i < 5; i++) {
+        const p = bayWorldPos(i);
+        boxPart(truckRoot, 0.58, 0.04, 1.2, p.x, 0.32, p.z, dark);
+      }
+    }
+    function rebuildTruck() {
+      for (let i = 0; i < 5; i++) {
+        if (bayMeshes[i]) {
+          bayMeshes[i].removeSelf();
+          bayMeshes[i].destroy();
+          bayMeshes[i] = null;
+        }
+        const c = state.slots[i];
+        if (!c) continue;
+        const item = makeFurniture(c, false, false);
+        item.transform.localScale = new Laya.Vector3(0.55, 0.55, 0.55);
+        const p = bayWorldPos(i);
+        item.transform.localPosition = new Laya.Vector3(p.x, 0.55, p.z);
+        truckRoot.addChild(item);
+        bayMeshes[i] = item;
+      }
+    }
+    function rebuildRoom(_hard) {
       clearChildren(roomRoot);
       stackMeshes = [];
       const stacks = state.stacks;
       const n = Math.max(stacks.length, 1);
-      const floorW = Math.max(4, n * (BOX + GAP) + 1.5);
-      const floorD = 4.2;
-      const floor = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(floorW, 0.08, floorD));
-      const floorMat = new Laya.UnlitMaterial();
-      floorMat.albedoColor = new Laya.Color(0.22, 0.27, 0.31, 1);
-      floor.meshRenderer.sharedMaterial = floorMat;
-      floor.transform.localPosition = new Laya.Vector3(0, -0.04, 0);
-      roomRoot.addChild(floor);
-      const wallMat = new Laya.UnlitMaterial();
-      wallMat.albedoColor = new Laya.Color(0.55, 0.6, 0.64, 1);
-      const wallB = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(floorW + 0.12, 2.2, 0.1));
-      wallB.meshRenderer.sharedMaterial = wallMat;
-      wallB.transform.localPosition = new Laya.Vector3(0, 1.1, -floorD / 2);
-      roomRoot.addChild(wallB);
-      const wallL = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(0.1, 2.2, floorD));
-      wallL.meshRenderer.sharedMaterial = wallMat;
-      wallL.transform.localPosition = new Laya.Vector3(-floorW / 2, 1.1, 0);
-      roomRoot.addChild(wallL);
+      const floorW = Math.max(4.2, n * (CELL + GAP) + 1.8);
+      const floorD = 4;
+      const plankA = matRGB(0.55, 0.42, 0.28);
+      const plankB = matRGB(0.48, 0.36, 0.24);
+      const stripes = 8;
+      for (let i = 0; i < stripes; i++) {
+        const z = -floorD / 2 + (i + 0.5) * (floorD / stripes);
+        boxPart(roomRoot, floorW, 0.06, floorD / stripes - 0.02, 0, -0.03, z, i % 2 ? plankA : plankB);
+      }
+      const wallMat = matRGB(0.9, 0.72, 0.62);
+      const wallDark = matRGB(0.75, 0.58, 0.5);
+      const doorW = 1.1;
+      const backLeftW = floorW * 0.55;
+      boxPart(roomRoot, backLeftW, 2, 0.1, -floorW / 2 + backLeftW / 2, 1, -floorD / 2, wallMat);
+      const rightW = floorW - backLeftW - doorW;
+      if (rightW > 0.2) {
+        boxPart(
+          roomRoot,
+          rightW,
+          2,
+          0.1,
+          floorW / 2 - rightW / 2,
+          1,
+          -floorD / 2,
+          wallMat
+        );
+      }
+      const doorX = -floorW / 2 + backLeftW + doorW / 2;
+      boxPart(roomRoot, 0.1, 2, 0.12, doorX - doorW / 2, 1, -floorD / 2, wallDark);
+      boxPart(roomRoot, 0.1, 2, 0.12, doorX + doorW / 2, 1, -floorD / 2, wallDark);
+      boxPart(roomRoot, doorW, 0.12, 0.12, doorX, 2, -floorD / 2, wallDark);
+      boxPart(roomRoot, 0.7, 0.03, 0.7, doorX, 0.01, -floorD / 2 + 0.7, matRGB(0.95, 0.95, 0.85));
+      boxPart(roomRoot, 0.1, 2, floorD, -floorW / 2, 1, 0, wallMat);
       stacks.forEach((stack, si) => {
         const col = [];
         const x = stackWorldX(si, n);
         stack.forEach((c, bi) => {
           const isTop = bi === stack.length - 1;
-          const cube = makeCube(c, !isTop, isTop);
-          const y = bi * (BOX + 0.04) + BOX / 2 + (isTop ? LIFT : 0);
-          cube.transform.localPosition = new Laya.Vector3(x, y, 0);
-          roomRoot.addChild(cube);
-          col.push(cube);
+          const furn = makeFurniture(c, !isTop, isTop);
+          const y = bi * ITEM_H + (isTop ? LIFT : 0);
+          furn.transform.localPosition = new Laya.Vector3(x, y, 0);
+          roomRoot.addChild(furn);
+          col.push(furn);
         });
         stackMeshes.push(col);
       });
-      camera.orthographicVerticalSize = Math.max(6.8, 5 + n * 0.5);
+      const maxH = Math.max(...stacks.map((s) => s.length), 1);
+      camera.orthographicVerticalSize = Math.max(10.5, 8.5 + n * 0.35 + maxH * 0.35);
     }
     function pulseTop(mesh) {
       const t = mesh.transform;
-      const sx = t.localScaleX;
+      const sx = t.localScaleX || 1;
       Laya.Tween.create(t).to("localScaleX", sx * 1.12).to("localScaleY", sx * 1.12).to("localScaleZ", sx * 1.12).duration(120).then(() => {
         Laya.Tween.create(t).to("localScaleX", sx).to("localScaleY", sx).to("localScaleZ", sx).duration(160);
       });
-      const mat = mesh.meshRenderer.sharedMaterial;
-      if (mat) {
-        const c = mat.albedoColor;
-        mat.albedoColor = new Laya.Color(Math.min(1, c.r * 1.3), Math.min(1, c.g * 1.3), Math.min(1, c.b * 1.3), 1);
-      }
     }
-    function animateRemovals(beforeStacks, beforeMeshes, done) {
+    function animateRemovals(beforeStacks, beforeMeshes, bayIdx, done) {
       const rem = [];
       for (let si = 0; si < beforeStacks.length; si++) {
         const b = beforeStacks[si];
@@ -384,23 +517,29 @@
       }
       rem.sort((u, v) => v.bi - u.bi);
       let left = rem.length;
+      const target = bayWorldPos(bayIdx);
       rem.forEach((r, idx) => {
         const mesh = r.mesh;
         const p = mesh.transform.position.clone();
         mesh.removeSelf();
         flyRoot.addChild(mesh);
         mesh.transform.position = p;
-        const delay = idx * 40;
-        const targetX = (r.si - (beforeStacks.length - 1) / 2) * 0.8;
-        const targetZ = 3.8;
-        Laya.timer.once(delay, null, () => {
+        Laya.timer.once(idx * 50, null, () => {
           const tr = mesh.transform;
-          Laya.Tween.create(tr).to("localPositionY", tr.localPositionY + 0.7).duration(140).then(() => {
-            Laya.Tween.create(tr).to("localPositionX", targetX).to("localPositionY", 1.2).to("localPositionZ", targetZ).to("localScaleX", 0.15).to("localScaleY", 0.15).to("localScaleZ", 0.15).duration(280).then(() => {
-              mesh.removeSelf();
-              mesh.destroy();
-              left--;
-              if (left <= 0) done();
+          const x0 = tr.localPositionX;
+          const y0 = tr.localPositionY;
+          const z0 = tr.localPositionZ;
+          const midX = (x0 + target.x) * 0.5;
+          const midZ = (z0 + target.z) * 0.5;
+          const peakY = Math.max(y0, target.y) + 1.4;
+          Laya.Tween.create(tr).to("localPositionY", y0 + 0.55).duration(120).then(() => {
+            Laya.Tween.create(tr).to("localPositionX", midX).to("localPositionY", peakY).to("localPositionZ", midZ).duration(200).then(() => {
+              Laya.Tween.create(tr).to("localPositionX", target.x).to("localPositionY", target.y).to("localPositionZ", target.z).to("localScaleX", 0.2).to("localScaleY", 0.2).to("localScaleZ", 0.2).duration(230).then(() => {
+                mesh.removeSelf();
+                mesh.destroy();
+                left--;
+                if (left <= 0) done();
+              });
             });
           });
         });
@@ -408,10 +547,10 @@
     }
     function onTrayClick(col) {
       if (animating || state.status !== "playing") return;
+      const bayIdx = state.slots.findIndex((s) => s == null);
       const beforeSlots = state.slots.join(",");
       const beforeStacks = state.stacks.map((s) => s.slice());
       const beforeMeshes = stackMeshes;
-      const beforeTopList = freeTops(state);
       const ok = clickTray(state, col);
       if (!ok) {
         flash("槽位满了或这列空了", 800);
@@ -421,13 +560,15 @@
       const stacksChanged = beforeStacks.some((s, i) => s.length !== (state.stacks[i] || []).length);
       if (!stacksChanged) {
         if (state.slots.join(",") !== beforeSlots) flash("进槽了", 400);
+        rebuildTruck();
         renderUI();
         return;
       }
       animating = true;
       renderUI();
-      animateRemovals(beforeStacks, beforeMeshes, () => {
+      animateRemovals(beforeStacks, beforeMeshes, bayIdx < 0 ? 2 : bayIdx, () => {
         rebuildRoom(true);
+        rebuildTruck();
         state.stacks.forEach((stack, si) => {
           if (stack.length === 0) return;
           const wasLen = beforeStacks[si] ? beforeStacks[si].length : 0;
@@ -438,21 +579,19 @@
         });
         animating = false;
         renderUI();
-        void beforeTopList;
       });
     }
     function flash(msg, ms) {
       flashMsg = msg;
       flashUntil = Date.now() + ms;
     }
-    const VIEW_TOP = 160;
-    const VIEW_BOTTOM_RATIO = 0.52;
-    const VIEW_BOTTOM_GAP = 40;
+    const VIEW_TOP = 150;
+    const VIEW_BOTTOM_RATIO = 0.62;
     function layoutScene3D() {
       const w = W();
       const h = H();
       const top = VIEW_TOP;
-      const bottom = Math.floor(h * VIEW_BOTTOM_RATIO) - VIEW_BOTTOM_GAP;
+      const bottom = Math.floor(h * VIEW_BOTTOM_RATIO);
       scene.x = 0;
       scene.y = top;
       scene.width = w;
@@ -465,69 +604,44 @@
       layoutScene3D();
       title.width = w;
       title.x = 0;
-      title.y = 20;
+      title.y = 18;
       subtitle.text = LEVELS[levelIndex].name + "（3D 灰盒）";
       subtitle.width = w;
-      subtitle.y = 68;
+      subtitle.y = 64;
       hint.width = w - 40;
       hint.x = 20;
-      hint.y = 104;
+      hint.y = 100;
       hint.wordWrap = true;
-      slotLayer.removeChildren();
       trayLayer.removeChildren();
       overlay.removeChildren();
-      const slotY = Math.floor(h * 0.52);
-      const slotLabel = makeText("货车 · 5 槽", 20, "#aaaaaa");
-      slotLabel.width = w;
-      slotLabel.y = slotY - 30;
-      slotLayer.addChild(slotLabel);
-      const slotW = Math.min(72, (w - 50) / 5 - 8);
-      const slotStartX = (w - (slotW + 8) * 5 + 8) / 2;
-      for (let i = 0; i < state.slots.length; i++) {
-        const x = slotStartX + i * (slotW + 8);
-        const frame = new Laya.Sprite();
-        frame.graphics.drawRect(0, 0, slotW, 72, "#1a1a1a", "#ffffff", 2);
-        frame.x = x;
-        frame.y = slotY;
-        slotLayer.addChild(frame);
-        const c = state.slots[i];
-        if (c) {
-          const blk = makeBlock2D(c, slotW - 8, 64);
-          blk.x = x + 4;
-          blk.y = slotY + 4;
-          slotLayer.addChild(blk);
-        } else {
-          const tx = makeText(String(i + 1), 22, "#666666");
-          tx.width = slotW;
-          tx.x = x;
-          tx.y = slotY + 22;
-          slotLayer.addChild(tx);
-        }
-      }
-      const trayY = Math.floor(h * 0.68);
+      const trayY = Math.floor(h * 0.66);
+      status.text = "货车 " + state.slots.filter((s) => s != null).length + "/5" + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
+      status.visible = state.status === "playing";
+      status.width = w;
+      status.y = trayY - 36;
       const trayLabel = makeText("托盘（只点每列最前）", 20, "#aaaaaa");
       trayLabel.width = w;
-      trayLabel.y = trayY - 30;
+      trayLabel.y = trayY - 8;
       trayLayer.addChild(trayLabel);
       const cols = state.tray.length;
-      const cardW = Math.min(110, (w - 30) / cols - 14);
-      const cardH = 96;
-      const trayStart = (w - (cardW + 14) * cols + 14) / 2;
+      const cardW = Math.min(100, (w - 30) / cols - 12);
+      const cardH = 88;
+      const trayStart = (w - (cardW + 12) * cols + 12) / 2;
       state.tray.forEach((col, ci) => {
-        const x = trayStart + ci * (cardW + 14);
+        const x = trayStart + ci * (cardW + 12);
         for (let ri = col.length - 1; ri >= 0; ri--) {
           const c = col[ri];
-          const y = trayY + ri * 22;
+          const y = trayY + 18 + ri * 20;
           const isFront = ri === 0;
-          const blk = makeBlock2D(c, cardW, cardH, isFront ? c : "", !isFront);
+          const blk = makeBlock2D(c, cardW, cardH, isFront ? FURN_NAME[c] || c : "", !isFront);
           blk.x = x;
           blk.y = y;
           blk.alpha = isFront ? 1 : 0.55;
           if (isFront && state.status === "playing" && !animating) {
             blk.mouseEnabled = true;
             blk.on(Laya.Event.CLICK, null, () => onTrayClick(ci));
-            blk.graphics.drawRect(-8, -8, cardW + 16, cardH + 16, null, "#111111", 4);
-            blk.graphics.drawRect(-4, -4, cardW + 8, cardH + 8, null, "#ffffff", 7);
+            blk.graphics.drawRect(-6, -6, cardW + 12, cardH + 12, null, "#111111", 3);
+            blk.graphics.drawRect(-3, -3, cardW + 6, cardH + 6, null, "#ffffff", 5);
           }
           trayLayer.addChild(blk);
         }
@@ -535,19 +649,15 @@
           const empty = new Laya.Sprite();
           empty.graphics.drawRect(0, 0, cardW, cardH, "#222222", "#444444", 1);
           empty.x = x;
-          empty.y = trayY;
+          empty.y = trayY + 18;
           trayLayer.addChild(empty);
         }
       });
       btnRestart.x = w / 2 - 215;
-      btnRestart.y = h - 120;
+      btnRestart.y = h - 110;
       btnNext.x = w / 2 + 15;
-      btnNext.y = h - 120;
+      btnNext.y = h - 110;
       btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won";
-      status.text = "进行中" + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
-      status.visible = state.status === "playing";
-      status.width = w;
-      status.y = slotY + 86;
       banner.visible = state.status !== "playing";
       if (state.status === "won") {
         banner.text = levelIndex < LEVELS.length - 1 ? "过关！\n房间搬空了，点「下一关」" : "全部过关！\n房间都搬空了";
@@ -555,13 +665,13 @@
         banner.text = "失败 ✗\n货车 5 个槽都堵死了\n点「重来」再试";
       }
       banner.width = w;
-      banner.y = Math.floor(h * 0.3);
+      banner.y = Math.floor(h * 0.28);
       banner.color = state.status === "lost" ? "#ff6b6b" : "#2ecc71";
       banner.stroke = 6;
       banner.strokeColor = "#111111";
       if (state.status !== "playing") {
         const mask = new Laya.Sprite();
-        mask.graphics.drawRect(0, trayY - 10, w, 200, "rgba(0,0,0,0.35)");
+        mask.graphics.drawRect(0, trayY - 10, w, 220, "rgba(0,0,0,0.35)");
         overlay.addChild(mask);
       }
     }
@@ -569,7 +679,9 @@
       layoutScene3D();
       renderUI();
     });
+    buildTruckBody();
     rebuildRoom(true);
+    rebuildTruck();
     renderUI();
   }
   window.$_main_ = () => {
