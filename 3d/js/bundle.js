@@ -1,7 +1,25 @@
 "use strict";
 (() => {
   var __defProp = Object.defineProperty;
+  var __defProps = Object.defineProperties;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+  var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __propIsEnum = Object.prototype.propertyIsEnumerable;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __spreadValues = (a, b) => {
+    for (var prop in b || (b = {}))
+      if (__hasOwnProp.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    if (__getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(b)) {
+        if (__propIsEnum.call(b, prop))
+          __defNormalProp(a, prop, b[prop]);
+      }
+    return a;
+  };
+  var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   var __decorateClass = (decorators, target, key, kind) => {
     var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc(target, key) : target;
     for (var i = decorators.length - 1, decorator; i >= 0; i--)
@@ -11,151 +29,139 @@
     return result;
   };
 
-  // src/game/logic.ts
-  function cloneLevel(level) {
-    return {
-      stacks: level.stacks.map((s) => s.slice()),
-      tray: level.tray.map((c) => c.slice()),
-      slots: Array(level.slotCount).fill(null),
-      status: "playing"
-    };
+  // src/game/levels.ts
+  var LEVELS = [
+    { name: "第1关 · 红的黄的分开放", slotCount: 7, star3MaxPeak: 4, stacks: [["红"], ["红"], ["红"], ["黄"], ["黄"], ["黄"]] },
+    { name: "第2关 · 压着的要先拿上面", slotCount: 7, star3MaxPeak: 4, stacks: [["红", "黄"], ["黄", "红"], ["黄", "红"]] },
+    { name: "第3关 · 多了一种颜色", slotCount: 7, star3MaxPeak: 6, stacks: [["红", "黄", "蓝"], ["黄", "蓝", "红"], ["蓝", "红", "黄"]] },
+    { name: "第4关 · 四种都来了", slotCount: 7, star3MaxPeak: 5, stacks: [["黄", "蓝", "红"], ["绿", "绿", "红"], ["绿", "红", "黄"], ["蓝", "蓝", "黄"]] },
+    { name: "第5关 · 先看压着啥", slotCount: 7, star3MaxPeak: 5, stacks: [["红", "红", "黄", "黄"], ["蓝", "绿", "绿", "红"], ["绿", "黄", "红", "蓝"], ["蓝", "红", "红"]] },
+    { name: "第6关 · 一层一层揭", slotCount: 7, star3MaxPeak: 5, stacks: [["蓝", "绿", "黄", "红", "黄"], ["绿", "绿", "黄", "黄", "红"], ["红", "黄", "蓝", "红"], ["红", "蓝", "黄", "红"]] },
+    { name: "第7关 · 轻松整理日", slotCount: 7, star3MaxPeak: 5, stacks: [["绿", "蓝", "蓝"], ["黄", "红", "红"], ["红", "黄", "绿"], ["绿", "蓝", "红"], ["黄", "红", "红"]] },
+    { name: "第8关 · 都埋着", slotCount: 7, star3MaxPeak: 5, stacks: [["黄", "蓝", "红", "蓝", "黄"], ["黄", "蓝", "红", "绿"], ["蓝", "黄", "蓝", "红"], ["红", "绿", "黄", "红"], ["绿", "红", "黄", "蓝"]] },
+    { name: "第9关 · 五堆一起看", slotCount: 7, star3MaxPeak: 5, stacks: [["黄", "蓝", "红", "黄", "红"], ["绿", "蓝", "红", "蓝", "绿"], ["绿", "黄", "蓝", "黄"], ["黄", "蓝", "红", "蓝"], ["红", "红", "黄"]] }
+  ];
+  function starsFor(level, peakSlots, itemsUsed) {
+    if (itemsUsed >= 2) return 1;
+    if (itemsUsed === 1) return 2;
+    return peakSlots <= level.star3MaxPeak ? 3 : 2;
   }
-  function freeTops(state) {
-    return state.stacks.filter((s) => s.length > 0).map((s) => s[s.length - 1]);
+
+  // src/game/logic.ts
+  var SLOT_COUNT = 7;
+  var LEVELS2 = LEVELS;
+  function cloneLevel(level) {
+    var _a;
+    return { stacks: level.stacks.map((s) => s.slice()), car: [], slotCount: (_a = level.slotCount) != null ? _a : SLOT_COUNT, status: "playing", peak: 0, itemUses: 0 };
   }
   function roomEmpty(state) {
     return state.stacks.every((s) => s.length === 0);
   }
-  function firstEmptySlot(state) {
-    return state.slots.findIndex((s) => s == null);
+  function clickStack(state, si, bi) {
+    const st = state.stacks[si];
+    if (state.status !== "playing" || !st || st.length === 0) return null;
+    if (bi !== void 0 && bi !== st.length - 1) return null;
+    const color = st.pop();
+    state.car.push(color);
+    const packed = state.car.filter((c) => c === color).length === 3;
+    if (packed) state.car = state.car.filter((c) => c !== color);
+    state.peak = Math.max(state.peak, state.car.length);
+    if (state.car.length >= state.slotCount) state.status = "lost";
+    else if (roomEmpty(state)) state.status = "won";
+    return { color, packed };
   }
-  function removeOneTop(state, color) {
-    for (const stack of state.stacks) {
-      if (stack.length > 0 && stack[stack.length - 1] === color) {
-        stack.pop();
-        return true;
-      }
-    }
-    return false;
+  function starsOf(state, level) {
+    if (state.status !== "won") return 0;
+    return starsFor(__spreadValues({ star3MaxPeak: SLOT_COUNT }, level), state.peak, state.itemUses);
   }
-  function resolve(state) {
-    let changed = true;
-    while (changed && state.status === "playing") {
-      changed = false;
-      for (let i = 0; i < state.slots.length; i++) {
-        const c = state.slots[i];
-        if (c == null) continue;
-        if (removeOneTop(state, c)) {
-          state.slots[i] = null;
-          changed = true;
-        }
-      }
-    }
-    if (roomEmpty(state)) {
-      state.status = "won";
-      for (const col of state.tray) col.length = 0;
-      return;
-    }
-    if (isDeadlock(state)) state.status = "lost";
-  }
-  function isDeadlock(state) {
-    if (state.slots.some((s) => s == null)) return false;
-    const tops = new Set(freeTops(state));
-    return state.slots.every((s) => s != null && !tops.has(s));
-  }
-  function clickTray(state, col) {
-    if (state.status !== "playing") return false;
-    if (col < 0 || col >= state.tray.length) return false;
-    const column = state.tray[col];
-    if (column.length === 0) return false;
-    const slot = firstEmptySlot(state);
-    if (slot < 0) return false;
-    state.slots[slot] = column.shift();
-    resolve(state);
-    return true;
-  }
-  var LEVELS = [
-    {
-      name: "第1关 · 教学",
-      slotCount: 5,
-      stacks: [["红"], ["黄"], ["蓝"]],
-      tray: [["红"], ["黄"], ["蓝"]]
-    },
-    {
-      name: "第2关 · 别堵槽",
-      slotCount: 5,
-      // tops: 红/黄/蓝；绿全埋在底层 — 连点5绿会 deadlock
-      stacks: [
-        ["绿", "绿", "绿", "绿", "红"],
-        // +1 埋底绿：与托盘 5 绿对齐，保住「五绿堵死」
-        ["绿", "黄"],
-        ["蓝"]
-      ],
-      tray: [["绿"], ["绿"], ["绿"], ["绿"], ["绿", "红"], ["黄"], ["蓝"]]
-    },
-    {
-      name: "第3关 · 留一个空位",
-      slotCount: 5,
-      // 顶层 红/黄/蓝；列1 前→后：绿×4、红（沙发压在 4 本书下面）
-      stacks: [["绿", "绿", "绿", "绿", "红"], ["黄"], ["蓝"]],
-      tray: [["绿", "绿", "绿", "绿", "红"], ["黄"], ["蓝"]]
-    },
-    {
-      name: "第4关 · 看看后面压着啥",
-      slotCount: 5,
-      // 绿埋在三堆底层；托盘三列前排全绿，后排红/黄/蓝是正解
-      stacks: [["绿", "红"], ["绿", "黄"], ["绿", "蓝"]],
-      tray: [["绿", "红"], ["绿", "黄"], ["绿", "蓝"]]
-    }
-  ];
 
   // src/game/logic_check.ts
   function assert(cond, msg) {
     if (!cond) throw new Error(msg);
   }
-  function runLogicCheck() {
-    const s1 = cloneLevel(LEVELS[0]);
-    assert(clickTray(s1, 0), "l1 c0");
-    assert(clickTray(s1, 1), "l1 c1");
-    assert(clickTray(s1, 2), "l1 c2");
-    assert(s1.status === "won", "l1 should win");
-    const s2 = cloneLevel(LEVELS[1]);
-    for (let i = 0; i < 5; i++) assert(clickTray(s2, i), "l2 green " + i);
-    assert(s2.status === "lost", "l2 five greens should lose");
-    assert(isDeadlock(s2), "l2 deadlock flag");
-    const s3 = cloneLevel(LEVELS[1]);
-    assert(clickTray(s3, 6), "blue");
-    assert(clickTray(s3, 5), "yellow");
-    assert(freeTops(s3).includes("红") && freeTops(s3).includes("绿"), "red+green free");
-    assert(clickTray(s3, 4), "green clears stack1");
-    assert(clickTray(s3, 4), "red clears stack0 top");
-    assert(clickTray(s3, 0), "g0");
-    assert(clickTray(s3, 1), "g1");
-    assert(clickTray(s3, 2), "g2");
-    assert(clickTray(s3, 3), "g3 (added buried green)");
-    assert(s3.status === "won", "l2 careful play should win, got " + s3.status);
-    assert(s3.tray.every((col) => col.length === 0), "win leaves no tray cards");
-    assert(LEVELS.length === 4, "LEVELS should have 4 levels, got " + LEVELS.length);
-    const s5 = cloneLevel(LEVELS[2]);
-    for (const c of [0, 0, 0, 0]) assert(clickTray(s5, c), "l3 green");
-    assert(s5.slots.filter((s) => s != null).length === 4, "l3 truck should be 4/5 after 4 greens");
-    for (const c of [0, 1, 2]) assert(clickTray(s5, c), "l3 red/yellow/blue");
-    assert(s5.status === "won", "l3 should win, got " + s5.status);
-    const s6 = cloneLevel(LEVELS[3]);
-    for (const c of [0, 0, 1, 1, 2, 2]) assert(clickTray(s6, c), "l4 click " + c);
-    assert(s6.status === "won", "l4 should win, got " + s6.status);
-    for (const lv of LEVELS) {
-      const cnt = (a) => a.flat().reduce((m, c) => (m[c] = (m[c] || 0) + 1, m), {});
-      const r = cnt(lv.stacks), q = cnt(lv.tray);
-      for (const c of /* @__PURE__ */ new Set([...Object.keys(r), ...Object.keys(q)])) {
-        assert((r[c] || 0) === (q[c] || 0), `${lv.name} color ${c}: room ${r[c] || 0} vs tray ${q[c] || 0}`);
-      }
+  function dfs(s, cap, seen) {
+    if (s.status === "won") return [];
+    if (s.status === "lost" || s.car.length > cap) return null;
+    const key = s.stacks.map((x) => x.join("")).join("|") + "#" + s.car.slice().sort().join("");
+    if (seen.has(key)) return null;
+    seen.add(key);
+    for (let si = 0; si < s.stacks.length; si++) {
+      const n = __spreadProps(__spreadValues({}, s), { stacks: s.stacks.map((x) => x.slice()), car: s.car.slice() });
+      if (!clickStack(n, si)) continue;
+      const rest = dfs(n, cap, seen);
+      if (rest) return [si, ...rest];
     }
-    const s4 = cloneLevel(LEVELS[1]);
-    s4.tray[0].push("绿");
-    for (const c of [6, 5, 4, 4, 3, 2, 1, 0]) clickTray(s4, c);
-    assert(s4.status === "won", "l2 +extra card still win, got " + s4.status);
-    assert(s4.tray.every((col) => col.length === 0), "win should clear leftover tray");
+    return null;
+  }
+  function solve(s) {
+    for (let cap = 0; cap < s.slotCount; cap++) {
+      const r = dfs(s, cap, /* @__PURE__ */ new Set());
+      if (r) return r;
+    }
+    return null;
+  }
+  function runLogicCheck() {
+    const lv = (stacks, slotCount = 7) => cloneLevel({ name: "t", stacks, slotCount });
+    const a = lv([["红", "红"], ["黄"], ["红"], ["黄", "黄"]]);
+    clickStack(a, 0);
+    clickStack(a, 1);
+    clickStack(a, 0);
+    assert(a.car.join() === "红,黄,红", "car order " + a.car);
+    const r = clickStack(a, 2);
+    assert(r.packed && r.color === "红", "third red packs");
+    assert(a.car.join() === "黄", "compacted to [黄], got " + a.car);
+    clickStack(a, 3);
+    clickStack(a, 3);
+    assert(a.car.length === 0 && a.status === "won", "all clear wins, got " + a.status);
+    const b = lv([["红", "黄"]]);
+    assert(clickStack(b, 0, 0) === null && b.stacks[0].length === 2 && b.car.length === 0, "non-top click ignored");
+    assert(clickStack(b, 5) === null, "bad column ignored");
+    assert(clickStack(b, 0, 1).color === "黄", "top click ok");
+    const c = lv([["红", "红", "黄", "黄", "蓝", "蓝", "绿"], ["绿"]]);
+    for (let i = 0; i < 6; i++) clickStack(c, 0);
+    assert(c.status === "playing" && c.car.length === 6, "6 in car still playing");
+    clickStack(c, 0);
+    assert(c.status === "lost", "7th non-matching → lost");
+    assert(clickStack(c, 1) === null, "no clicks after lost");
+    const d = lv([["红", "黄", "黄", "蓝", "蓝", "红", "红"]]);
+    for (let i = 0; i < 6; i++) clickStack(d, 0);
+    assert(clickStack(d, 0).packed && d.status === "won", "7th packs → won");
+    const e = lv([["红", "黄", "蓝"]], 2);
+    clickStack(e, 0);
+    clickStack(e, 0);
+    assert(e.status === "lost", "slotCount 2 → lost at 2");
+    assert(cloneLevel({ name: "x", stacks: [] }).slotCount === 7, "default slotCount 7");
+    assert(LEVELS2.length === 9, "LEVELS should have 9 levels, got " + LEVELS2.length);
+    LEVELS2.forEach((L, i) => {
+      const sol = solve(cloneLevel(L));
+      assert(!!sol, `${L.name} unsolvable`);
+      const s = cloneLevel(L);
+      for (const si of sol) assert(!!clickStack(s, si), `${L.name} click ${si}`);
+      assert(s.status === "won", `${L.name} solution should win, got ${s.status}`);
+    });
+    const f = cloneLevel(LEVELS2[3]);
+    for (const si of [0, 0, 0, 1, 1, 1, 2]) clickStack(f, si);
+    assert(f.status === "lost" && f.car.length === 7, "L4 shortest lose line → lost, got " + f.status);
+    const g = cloneLevel({ name: "s", stacks: [["红", "红", "红", "黄", "黄", "黄"]], star3MaxPeak: 2 });
+    clickStack(g, 0);
+    clickStack(g, 0);
+    assert(g.peak === 2, "peak 2 before pack, got " + g.peak);
+    clickStack(g, 0);
+    assert(g.peak === 2 && g.car.length === 0, "pack does not raise peak (after-pack count)");
+    for (let i = 0; i < 3; i++) clickStack(g, 0);
+    assert(g.status === "won" && starsOf(g, { name: "s", stacks: [], star3MaxPeak: 2 }) === 3, "peak == threshold → 3★");
+    assert(starsOf(g, { name: "s", stacks: [], star3MaxPeak: 1 }) === 2, "peak > threshold → 2★");
+    g.itemUses = 1;
+    assert(starsOf(g, { name: "s", stacks: [], star3MaxPeak: 2 }) === 2, "itemUses 1 → 2★");
+    g.itemUses = 2;
+    assert(starsOf(g, { name: "s", stacks: [], star3MaxPeak: 2 }) === 1, "itemUses 2 → 1★");
+    assert(starsOf(cloneLevel(LEVELS2[0]), LEVELS2[0]) === 0, "not won → 0★");
+    const peaks = LEVELS2.map((L) => {
+      const s = cloneLevel(L);
+      for (const si of solve(cloneLevel(L))) clickStack(s, si);
+      return s.peak;
+    });
+    LEVELS2.forEach((L, i) => assert(starsOf(__spreadProps(__spreadValues({}, cloneLevel(L)), { status: "won", peak: peaks[i] }), L) === 3, `${L.name} DFS 解法应 3★ (peak ${peaks[i]} / ${L.star3MaxPeak})`));
     console.log("logic_check OK");
   }
 
@@ -164,29 +170,36 @@
   var COPY = {
     BTN_RETRY: "重来",
     BTN_NEXT: "下一关",
-    STATUS_TRUCK: (n) => `货车 ${n}/5`,
-    WIN_L1: "过关！\n清爽多了 ♪",
-    WIN_L2: "过关！\n记得留空位再装车",
-    WIN_LAST: "全部过关！\n前面拿不到？点开看看，\n后面压着的才是答案～",
-    LOSE: "车装满了\n暂时搬不走的占满了位\n点「重来」再试",
-    L1_BUBBLE_0: "先点下面和房间里同款的家具～",
-    L1_BUBBLE_1: "对啦！露在上面的才能搬走。",
-    L2_BUBBLE_0: "书有点多——先别一口气塞满车。",
-    L2_BUBBLE_WARN: "车上还要留空位哦。",
-    L2_HINT_AFTER_LOSE: "先搬现在拿得到的，再拿书。",
-    LEVEL_TITLE_L1: "整理客厅",
-    LEVEL_TITLE_L2: "别塞满",
-    // —— L3/L4（策划 扩关L3L4 §2）——
-    LEVEL_TITLE_L3: "留一个空位",
-    LEVEL_TITLE_L4: "看看后面压着啥",
-    WIN_L3: "过关！\n书再多也别慌，给小车留一格空位，\n等沙发出来救急～",
-    WIN_L4: "过关！\n前面拿不到？点开看看，\n后面压着的才是答案～",
-    LOSE_L3: "小车装满啦，\n下次记得留一格空位哦～",
-    LOSE_L4: "前排暂时搬不走也没关系，\n后面还藏着能搬的～"
+    STATUS_TRUCK: (n, cap) => `货车 ${n}/${cap}`,
+    RULE: "凑齐3件同款，就会打包带走～",
+    L1_STEP: [
+      "点一下红沙发，它就上车啦",
+      "再点一个红沙发，第3件凑满就打包～",
+      "红的打包走啦！接着点黄纸箱吧"
+      // 策划原文「黄沙发」：本作黄=纸箱，已改
+    ],
+    L2_BURIED: "上面压着的，要先拿走哦",
+    L3_INTRO: "蓝色来啦～先拿最上面的",
+    BURIED: "先拿最上面的",
+    WIN_L1: "过关！\n黄的也打包好，房间清爽啦♪",
+    WIN_A: "过关！\n打包完成，房间清爽啦♪",
+    WIN_B: "过关！\n全部搬走，今天也整整齐齐～",
+    WIN_LAST: "全部过关！\n五堆顶层都扫一眼再点，\n今天也整整齐齐～",
+    LOSE_A: "车厢塞满啦\n凑不齐就搬不走～",
+    LOSE_B: "差一点点\n换个顺序再试试",
+    LOSE_L45: "车厢塞满啦\n先把车上有的颜色凑满，\n别什么新颜色都往车上放",
+    LOSE_L8: "差一点点\n别一路挖一整列，\n看车上有啥，先找能配对的",
+    LOSE_L9: "差一点点\n五堆顶层都扫一眼再点，\n别死盯一堆"
   };
-  var LEVEL_TITLE = [COPY.LEVEL_TITLE_L1, COPY.LEVEL_TITLE_L2, COPY.LEVEL_TITLE_L3, COPY.LEVEL_TITLE_L4];
-  var WIN_COPY = [COPY.WIN_L1, COPY.WIN_L2, COPY.WIN_L3, COPY.WIN_L4];
-  var LOSE_COPY = [COPY.LOSE, COPY.LOSE, COPY.LOSE_L3, COPY.LOSE_L4];
+  var LEVEL_TITLE = LEVELS2.map((l) => {
+    var _a, _b;
+    return (_b = (_a = l.name.split("·")[1]) == null ? void 0 : _a.trim()) != null ? _b : l.name;
+  });
+  var WIN_COPY = LEVELS2.map((_, i) => i === 0 ? COPY.WIN_L1 : i === LEVELS2.length - 1 ? COPY.WIN_LAST : i % 2 ? COPY.WIN_A : COPY.WIN_B);
+  var LOSE_COPY = LEVELS2.map((_, i) => {
+    var _a;
+    return (_a = [COPY.LOSE_A, COPY.LOSE_A, COPY.LOSE_A, COPY.LOSE_L45, COPY.LOSE_L45, COPY.LOSE_A, COPY.LOSE_B, COPY.LOSE_L8, COPY.LOSE_L9][i]) != null ? _a : COPY.LOSE_A;
+  });
   var COLOR_RGB = {
     红: [0.906, 0.298, 0.235],
     黄: [0.945, 0.769, 0.059],
@@ -194,14 +207,6 @@
     绿: [0.18, 0.8, 0.443],
     紫: [0.608, 0.349, 0.714],
     橙: [0.902, 0.494, 0.133]
-  };
-  var FURN_NAME = {
-    红: "沙发",
-    黄: "纸箱",
-    蓝: "台灯",
-    绿: "书堆",
-    紫: "盆栽",
-    橙: "筐"
   };
   var CELL = 1;
   var GAP = 0.12;
@@ -230,14 +235,15 @@
     }
     const W = () => Laya.stage.width;
     const H = () => Laya.stage.height;
-    let levelIndex = 0;
-    let state = cloneLevel(LEVELS[levelIndex]);
+    let levelIndex = Math.max(0, Math.min(LEVELS2.length - 1, (Number(new URLSearchParams(location.search).get("lv")) || 1) - 1));
+    let state = cloneLevel(LEVELS2[levelIndex]);
     let flashMsg = "";
     let flashUntil = 0;
-    let animating = false;
     let stackMeshes = [];
-    let bayMeshes = [null, null, null, null, null];
-    let visualCargo = [null, null, null, null, null];
+    let cargo = [];
+    let packSeq = 0;
+    let packing = 0;
+    let lostAt = 0;
     let cleaned = [];
     let flashCells = [];
     const scene = new Laya.Scene3D();
@@ -307,18 +313,17 @@
     ui.addChild(subtitle);
     ui.addChild(status);
     ui.addChild(banner);
-    const trayLayer = new Laya.Sprite();
     const overlay = new Laya.Sprite();
     overlay.mouseEnabled = false;
-    ui.addChild(trayLayer);
     ui.addChild(overlay);
     function abortAnims() {
-      animating = false;
       animGen++;
       crewBusyFlags.fill(false);
       logCrew();
       for (const q of [...stackPickupQ, ...stackPickupWait]) if (q) q.length = 0;
-      visualCargo = [null, null, null, null, null];
+      for (const e of cargo) if (e.mesh) Laya.Tween.killAll(e.mesh.transform, false);
+      cargo = [];
+      packing = 0;
       for (const m of heldMeshes) {
         if (!m.destroyed) {
           m.removeSelf();
@@ -349,10 +354,8 @@
       clearChildren(flyRoot);
     }
     let l1EverLost = false;
-    let l1Beat = 0;
-    let l2IntroDone = false;
-    let l2WarnShown = false;
-    let l2AfterLose = false;
+    let l1RedPacked = false;
+    let buriedHintShown = false;
     const bubble = new Laya.Sprite();
     bubble.mouseEnabled = false;
     bubble.visible = false;
@@ -360,50 +363,40 @@
     bubbleTx.bold = true;
     bubble.addChild(bubbleTx);
     ui.addChild(bubble);
-    const showBubble = (text, ms = 0, then) => {
+    let bubbleUntil = 0;
+    const showBubble = (text, ms = 0) => {
       bubbleTx.text = text;
       bubble.visible = true;
+      bubbleUntil = ms > 0 ? Date.now() + ms : 0;
       Laya.timer.clearAll(bubble);
-      if (ms > 0)
-        Laya.timer.once(ms, bubble, () => {
-          bubble.visible = false;
-          then == null ? void 0 : then();
-          renderUI();
-        });
+      if (ms > 0) Laya.timer.once(ms, bubble, () => renderUI());
     };
     const hideBubble = () => {
       Laya.timer.clearAll(bubble);
       bubble.visible = false;
     };
-    const btnRestart = makeButton(COPY.BTN_RETRY, () => {
-      if (levelIndex === 1 && state.status === "lost") l2AfterLose = true;
+    const ruleTx = makeText(COPY.RULE, 22, "#fff3c4");
+    ui.addChild(ruleTx);
+    function loadLevel(i) {
+      if (levelIndex === 0 && state.status === "lost") l1EverLost = true;
       hideBubble();
       abortAnims();
-      state = cloneLevel(LEVELS[levelIndex]);
+      levelIndex = i;
+      state = cloneLevel(LEVELS2[levelIndex]);
       flashMsg = "";
       cleaned = [];
       flashCells = [];
+      l1RedPacked = false;
+      buriedHintShown = false;
+      if (levelIndex === 2) showBubble(COPY.L3_INTRO, 2500);
+      buildTruckBody();
       rebuildRoom(true);
-      rebuildTruck();
       ensureCrew();
       renderUI();
-    });
+    }
+    const btnRestart = makeButton(COPY.BTN_RETRY, () => loadLevel(levelIndex));
     const btnNext = makeButton(COPY.BTN_NEXT, () => {
-      hideBubble();
-      abortAnims();
-      if (levelIndex < LEVELS.length - 1) {
-        levelIndex++;
-        state = cloneLevel(LEVELS[levelIndex]);
-        flashMsg = "";
-        cleaned = [];
-        flashCells = [];
-        rebuildRoom(true);
-        rebuildTruck();
-        ensureCrew();
-        renderUI();
-      } else {
-        console.warn("btnNext skipped: already last level");
-      }
+      if (levelIndex < LEVELS2.length - 1) loadLevel(levelIndex + 1);
     });
     ui.addChild(btnRestart);
     ui.addChild(btnNext);
@@ -441,74 +434,6 @@
       sp.on(Laya.Event.MOUSE_DOWN, sp, () => redraw(true));
       sp.on(Laya.Event.MOUSE_UP, sp, () => redraw(false));
       sp.on(Laya.Event.CLICK, sp, onClick);
-      return sp;
-    }
-    function rgbToHex(rgb) {
-      const c = (n) => Math.round(n * 255).toString(16).padStart(2, "0");
-      return `#${c(rgb[0])}${c(rgb[1])}${c(rgb[2])}`;
-    }
-    function drawFurnIcon(g, color, cx, cy, s) {
-      const rgb = COLOR_RGB[color] || [0.6, 0.6, 0.6];
-      const hex = rgbToHex(rgb);
-      const dark = rgbToHex([rgb[0] * 0.65, rgb[1] * 0.65, rgb[2] * 0.65]);
-      const ink = "#141414";
-      if (color === "红") {
-        g.drawRoundRect(cx - s * 0.48, cy - s * 0.08, s * 0.96, s * 0.4, 10, 10, 10, 10, hex, ink, 4);
-        g.drawRoundRect(cx - s * 0.48, cy - s * 0.42, s * 0.96, s * 0.3, 8, 8, 8, 8, dark, ink, 3);
-        g.drawRoundRect(cx - s * 0.54, cy - s * 0.18, s * 0.16, s * 0.44, 5, 5, 5, 5, hex, ink, 3);
-        g.drawRoundRect(cx + s * 0.38, cy - s * 0.18, s * 0.16, s * 0.44, 5, 5, 5, 5, hex, ink, 3);
-      } else if (color === "黄") {
-        g.drawRoundRect(cx - s * 0.42, cy - s * 0.36, s * 0.84, s * 0.7, 8, 8, 8, 8, hex, ink, 4);
-        g.drawRect(cx - s * 0.42, cy - s * 0.04, s * 0.84, s * 0.08, dark);
-        g.drawRoundRect(cx - s * 0.3, cy - s * 0.48, s * 0.6, s * 0.14, 4, 4, 4, 4, dark, ink, 2);
-      } else if (color === "蓝") {
-        g.drawCircle(cx, cy + s * 0.3, s * 0.2, dark, ink, 3);
-        g.drawRoundRect(cx - s * 0.06, cy - s * 0.22, s * 0.12, s * 0.48, 3, 3, 3, 3, hex, ink, 3);
-        g.drawPoly(cx, cy - s * 0.38, [-s * 0.32, 0, s * 0.32, 0, 0, -s * 0.36], hex, ink, 3);
-      } else if (color === "绿") {
-        for (let i = 0; i < 3; i++) {
-          g.drawRoundRect(cx - s * 0.42 + i * 2, cy - s * 0.3 + i * s * 0.24, s * 0.78, s * 0.2, 4, 4, 4, 4, i % 2 ? dark : hex, ink, 3);
-        }
-      } else {
-        g.drawCircle(cx, cy, s * 0.36, hex, ink, 4);
-      }
-    }
-    function makeBlock2D(color, w, h, count = 1, dim) {
-      const sp = new Laya.Sprite();
-      const hex = rgbToHex(COLOR_RGB[color] || [0.6, 0.6, 0.6]);
-      const g = sp.graphics;
-      g.drawRoundRect(0, 0, w, h, 20, 20, 20, 20, "rgba(255,250,242,0.02)", dim ? "#999" : "#141414", dim ? 2 : 4);
-      g.drawRoundRect(4, 4, w - 8, h - 8, 16, 16, 16, 16, null, "#ffffff", 3);
-      g.drawRoundRect(8, h - 34, w - 16, 26, 10, 10, 10, 10, hex, "#141414", 2);
-      const name = new Laya.Text();
-      name.text = FURN_NAME[color] || String(color);
-      name.fontSize = Math.max(18, Math.floor(w * 0.22));
-      name.bold = true;
-      name.color = "#141414";
-      name.stroke = 4;
-      name.strokeColor = "#ffffff";
-      name.width = w;
-      name.height = 28;
-      name.align = "center";
-      name.valign = "middle";
-      name.y = h - 30;
-      sp.addChild(name);
-      if (count > 1) {
-        g.drawCircle(w - 22, 22, 18, "#ffffff", "#141414", 3);
-        const tx = new Laya.Text();
-        tx.text = String(count);
-        tx.fontSize = 22;
-        tx.bold = true;
-        tx.color = "#141414";
-        tx.width = 36;
-        tx.height = 36;
-        tx.align = "center";
-        tx.valign = "middle";
-        tx.x = w - 40;
-        tx.y = 4;
-        sp.addChild(tx);
-      }
-      sp.size(w, h);
       return sp;
     }
     function clearChildren(node) {
@@ -693,74 +618,6 @@
       if (freeTop) root.transform.localScale = new Laya.Vector3(1.05, 1.05, 1.05);
       return root;
     }
-    let trayIconRoot = null;
-    let trayIconCam = null;
-    function forceUnlit(node) {
-      const walk = (n) => {
-        const mr = n.meshRenderer;
-        if (mr && mr.sharedMaterial) {
-          const src = mr.sharedMaterial;
-          const u = new Laya.UnlitMaterial();
-          const c = src.albedoColor;
-          if (c) u.albedoColor = new Laya.Color(c.r, c.g, c.b, c.a);
-          else u.albedoColor = new Laya.Color(0.85, 0.85, 0.85, 1);
-          mr.sharedMaterial = u;
-        }
-        for (let i = 0; i < n.numChildren; i++) walk(n.getChildAt(i));
-      };
-      walk(node);
-    }
-    function ensureTrayIconCam() {
-      if (trayIconRoot) return;
-      trayIconRoot = new Laya.Sprite3D("trayIcons");
-      trayIconRoot.transform.localPosition = new Laya.Vector3(0, -30, 0);
-      scene.addChild(trayIconRoot);
-      trayIconCam = new Laya.Camera(0, 0.1, 40);
-      trayIconCam.orthographic = true;
-      trayIconCam.orthographicVerticalSize = 1.05;
-      trayIconCam.clearFlag = Laya.CameraClearFlags.SolidColor;
-      trayIconCam.clearColor = new Laya.Color(0.99, 0.97, 0.94, 1);
-      trayIconCam.enableRender = true;
-      scene.addChild(trayIconCam);
-      trayIconCam.transform.position = new Laya.Vector3(0, -27.93, 2.46);
-      trayIconCam.transform.lookAt(new Laya.Vector3(0, -29.65, 0), new Laya.Vector3(0, 1, 0));
-    }
-    function syncTrayIcons(cols, cardXs, cardW, trayY, cardH) {
-      ensureTrayIconCam();
-      clearChildren(trayIconRoot);
-      const n = cols.length;
-      if (n === 0) {
-        trayIconCam.enableRender = false;
-        return;
-      }
-      trayIconCam.enableRender = true;
-      const h = H();
-      const w = W();
-      const top = (trayY + 4) / h;
-      const vh = Math.min(0.16, cardH * 0.72 / h);
-      const left = Math.max(0.02, (cardXs[0] + 8) / w);
-      const right = Math.min(0.98, (cardXs[n - 1] + cardW - 8) / w);
-      const vw = Math.max(0.2, right - left);
-      trayIconCam.normalizedViewport = new Laya.Viewport(left, top, vw, vh);
-      const worldHalfH = 0.7;
-      trayIconCam.orthographicVerticalSize = worldHalfH * 2;
-      const aspect = vw * w / Math.max(1e-6, vh * h);
-      const worldHalfW = worldHalfH * aspect;
-      trayIconCam.transform.position = new Laya.Vector3(0, -27.93, 2.46);
-      trayIconCam.transform.lookAt(new Laya.Vector3(0, -29.65, 0), new Laya.Vector3(0, 1, 0));
-      cols.forEach((col, i) => {
-        if (!col.length) return;
-        const furn = makeFurniture(col[0], false, false);
-        forceUnlit(furn);
-        const cardCx = cardXs[i] + cardW / 2;
-        const u = (cardCx / w - left) / vw;
-        const x = (u - 0.5) * 2 * worldHalfW;
-        furn.transform.localPosition = new Laya.Vector3(x, 0, 0);
-        const s = n > 5 ? 0.62 : n > 3 ? 0.7 : 0.85;
-        furn.transform.localScale = new Laya.Vector3(s, s, s);
-        trayIconRoot.addChild(furn);
-      });
-    }
     function addColorOutline(root, color) {
       const rgb = COLOR_RGB[color] || [1, 1, 1];
       const W2 = 1.12;
@@ -800,124 +657,165 @@
           break;
       }
     }
-    const STACK_POS = [
-      [[-0.64, -0.3], [0.55, 0.3], [1.25, 0.85]],
-      [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]],
-      [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]],
-      // L3：复用 L2
-      [[-0.5, -0.95], [1.2, -0.45], [0.45, 1.1]]
-      // L4：复用 L2
-    ];
-    function stackWorldPos(si, n) {
+    const STACK_POS = {
+      3: [[-0.8, -0.9], [0.9, -0.6], [0.1, 0.75]],
+      4: [[-1, -0.95], [0.5, -0.95], [-0.25, 0.55], [1.25, 0.55]],
+      5: [[-1.1, -1], [0.2, -1], [1.5, -1], [-0.45, 0.5], [0.85, 0.5]],
+      6: [[-1.05, -0.8], [-1.05, 0.45], [0.2, -0.8], [0.2, 0.45], [1.45, -0.8], [1.45, 0.45]]
+    };
+    function stackLocalPos(si) {
       var _a;
-      const p = (_a = STACK_POS[levelIndex]) == null ? void 0 : _a[si];
-      if (p) return { x: p[0] + ROOM_SHIFT.x, z: p[1] + ROOM_SHIFT.z };
+      const n = LEVELS2[levelIndex].stacks.length;
+      const p = (_a = STACK_POS[n]) == null ? void 0 : _a[si];
+      if (p) return { x: p[0], z: p[1] };
       const span = n * (CELL + GAP) - GAP;
-      return { x: -span / 2 + si * (CELL + GAP) + CELL / 2 + ROOM_SHIFT.x, z: ROOM_SHIFT.z };
+      return { x: -span / 2 + si * (CELL + GAP) + CELL / 2, z: 0 };
     }
-    function bayWorldPos(slotIdx) {
-      const bayW = 0.72;
-      const start = -2 * bayW;
-      return new Laya.Vector3(start + slotIdx * bayW, 0.62, 3.65);
+    function stackWorldPos(si) {
+      const p = stackLocalPos(si);
+      return { x: p.x + ROOM_SHIFT.x, z: p.z + ROOM_SHIFT.z };
+    }
+    const BAY_W = 0.6;
+    const BAY_Z = 3.6;
+    const BAY_D = 1.55;
+    const BAY_Y = 0.45;
+    const WALL = 0.22;
+    const DIV = 0.1;
+    const CARGO_S = 0.5;
+    const truckInner = () => state.slotCount * BAY_W / 2;
+    const truckHalf = () => truckInner() - DIV / 2 + WALL;
+    function bayWorldPos(i) {
+      const n = state.slotCount;
+      const k = Math.min(i, n - 1);
+      return new Laya.Vector3((k - (n - 1) / 2) * BAY_W, BAY_Y + (i >= n ? 0.5 * (i - n + 1) : 0), BAY_Z);
     }
     function buildTruckBody() {
       clearChildren(truckRoot);
-      bayMeshes = [null, null, null, null, null];
+      const n = state.slotCount;
+      const inner = truckInner();
+      const half = truckHalf();
+      const wallX = inner - DIV / 2 + WALL / 2;
+      const zF = BAY_Z - BAY_D / 2;
       const body = matRGB(0.62, 0.82, 0.72);
       const bodyDark = matRGB(0.42, 0.62, 0.52);
       const cream = matRGB(0.95, 0.9, 0.8);
-      const dark = matRGB(0.22, 0.26, 0.28);
+      const pad = matRGB(0.99, 0.95, 0.86);
       const tire = matRGB(0.18, 0.18, 0.2);
       const rim = matRGB(0.75, 0.78, 0.8);
-      boxPart(truckRoot, 3.9, 0.22, 1.75, 0, 0.28, 3.55, body);
-      boxPart(truckRoot, 3.7, 0.08, 1.55, 0, 0.4, 3.6, cream);
-      boxPart(truckRoot, 0.22, 1.05, 1.55, -1.95, 0.85, 3.55, body);
-      boxPart(truckRoot, 0.22, 1.05, 1.55, 1.95, 0.85, 3.55, body);
-      boxPart(truckRoot, 3.9, 1.05, 0.22, 0, 0.85, 2.72, body);
-      boxPart(truckRoot, 1.6, 0.85, 0.85, 0, 0.85, 2.15, bodyDark);
-      boxPart(truckRoot, 1.2, 0.35, 0.12, 0, 1.15, 1.8, cream);
-      boxPart(truckRoot, 3.95, 0.12, 0.18, 0, 1.4, 2.8, bodyDark);
-      boxPart(truckRoot, 0.18, 0.12, 1.6, -1.95, 1.4, 3.5, bodyDark);
-      boxPart(truckRoot, 0.18, 0.12, 1.6, 1.95, 1.4, 3.5, bodyDark);
-      for (let i = 0; i < 4; i++) {
-        const x = -1.44 + (i + 0.5) * 0.72;
-        boxPart(truckRoot, 0.1, 0.9, 1.4, x, 0.85, 3.6, bodyDark);
-      }
-      for (let i = 0; i < 5; i++) {
-        const p = bayWorldPos(i);
-        boxPart(truckRoot, 0.58, 0.05, 1.25, p.x, 0.42, p.z, cream);
-        boxPart(truckRoot, 0.18, 0.04, 0.18, p.x, 0.46, p.z + 0.45, bodyDark);
-      }
+      boxPart(truckRoot, 2 * half, 0.22, BAY_D + 0.2, 0, 0.28, BAY_Z - 0.05, body);
+      boxPart(truckRoot, 2 * wallX, 0.08, BAY_D, 0, 0.4, BAY_Z, cream);
+      boxPart(truckRoot, WALL, 1.05, BAY_D, -wallX, 0.85, BAY_Z, body);
+      boxPart(truckRoot, WALL, 1.05, BAY_D, wallX, 0.85, BAY_Z, body);
+      boxPart(truckRoot, 2 * half, 1.05, WALL, 0, 0.85, zF - WALL / 2, body);
+      boxPart(truckRoot, 1.6, 0.85, 0.85, 0, 0.85, zF - 0.68, bodyDark);
+      boxPart(truckRoot, 1.2, 0.35, 0.12, 0, 1.15, zF - 1.03, cream);
+      boxPart(truckRoot, 2 * half + 0.05, 0.12, 0.18, 0, 1.4, zF - 0.03, bodyDark);
+      boxPart(truckRoot, 0.18, 0.12, BAY_D + 0.05, -wallX, 1.4, BAY_Z - 0.05, bodyDark);
+      boxPart(truckRoot, 0.18, 0.12, BAY_D + 0.05, wallX, 1.4, BAY_Z - 0.05, bodyDark);
+      for (let i = 1; i < n; i++) boxPart(truckRoot, DIV, 0.9, BAY_D - 0.15, (i - n / 2) * BAY_W, 0.85, BAY_Z, bodyDark);
+      for (let i = 0; i < n; i++) boxPart(truckRoot, BAY_W - DIV - 0.08, 0.02, BAY_D - 0.25, bayWorldPos(i).x, BAY_Y - 0.01, BAY_Z, pad);
       const wheel = (x, z) => {
-        const w = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(0.28, 0.18, 10));
+        const w = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(0.22, 0.18, 10));
         w.meshRenderer.sharedMaterial = tire;
-        w.transform.localPosition = new Laya.Vector3(x, 0.28, z);
+        w.transform.localPosition = new Laya.Vector3(x, 0.2, z);
         w.transform.localRotationEuler = new Laya.Vector3(0, 0, 90);
         truckRoot.addChild(w);
-        const hub = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(0.12, 0.2, 8));
+        const hub = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(0.1, 0.2, 8));
         hub.meshRenderer.sharedMaterial = rim;
-        hub.transform.localPosition = new Laya.Vector3(x, 0.28, z);
+        hub.transform.localPosition = new Laya.Vector3(x, 0.2, z);
         hub.transform.localRotationEuler = new Laya.Vector3(0, 0, 90);
         truckRoot.addChild(hub);
       };
-      wheel(-1.35, 3.05);
-      wheel(1.35, 3.05);
-      wheel(-1.35, 4.05);
-      wheel(1.35, 4.05);
+      const wx = half - 0.45;
+      wheel(-wx, zF + 0.25);
+      wheel(wx, zF + 0.25);
+      wheel(-wx, zF + BAY_D - 0.3);
+      wheel(wx, zF + BAY_D - 0.3);
     }
-    function logBayAlign() {
-      const b = [-1.95 + 0.11];
-      for (let i = 0; i < 4; i++) {
-        const d = -1.44 + (i + 0.5) * 0.72;
-        b.push(d - 0.05, d + 0.05);
-      }
-      b.push(1.95 - 0.11);
-      const f = (v) => `(${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)})`;
-      for (let i = 0; i < 5; i++) {
-        const land = bayWorldPos(i);
-        const cx = (b[2 * i] + b[2 * i + 1]) / 2;
-        const cz = (2.83 + 4.375) / 2;
-        const cell = new Laya.Vector3(cx, land.y, cz);
-        const shown = bayMeshes[i];
-        const vis = shown && !shown.destroyed ? shown.transform.position : null;
-        console.log(
-          "RR_BAY_ALIGN",
-          i,
-          "land",
-          f(land),
-          "visual",
-          vis ? f(vis) : "-",
-          "cell",
-          f(cell),
-          "dx",
-          (land.x - cx).toFixed(3),
-          "dz",
-          (land.z - cz).toFixed(3),
-          "yaw",
-          camYaw.toFixed(1),
-          "pitch",
-          camPitch.toFixed(1)
-        );
-      }
+    function logBayAlign(i) {
+      const n = state.slotCount;
+      const e = cargo[i];
+      if (!(e == null ? void 0 : e.mesh) || e.mesh.destroyed || i >= n) return;
+      const l = i === 0 ? -(truckInner() - DIV / 2) : (i - n / 2) * BAY_W + DIV / 2;
+      const r = i === n - 1 ? truckInner() - DIV / 2 : (i + 1 - n / 2) * BAY_W - DIV / 2;
+      const cx = (l + r) / 2;
+      const cz = (BAY_Z - BAY_D / 2 + BAY_Z + BAY_D / 2) / 2;
+      const v = e.mesh.transform.position;
+      console.log(
+        "RR_BAY_ALIGN",
+        i,
+        e.c,
+        "visual",
+        `(${v.x.toFixed(3)},${v.z.toFixed(3)})`,
+        "cell",
+        `(${cx.toFixed(3)},${cz.toFixed(3)})`,
+        "dx",
+        (v.x - cx).toFixed(3),
+        "dz",
+        (v.z - cz).toFixed(3),
+        "yaw",
+        camYaw.toFixed(1),
+        "pitch",
+        camPitch.toFixed(1)
+      );
     }
-    function rebuildTruck() {
-      var _a;
-      for (let i = 0; i < 5; i++) {
-        if (bayMeshes[i]) {
-          bayMeshes[i].removeSelf();
-          bayMeshes[i].destroy();
-          bayMeshes[i] = null;
-        }
-        const c = (_a = state.slots[i]) != null ? _a : visualCargo[i];
-        if (!c) continue;
-        const item = makeFurniture(c, false, false);
-        item.transform.localScale = new Laya.Vector3(0.55, 0.55, 0.55);
+    function placeCargo() {
+      cargo.forEach((e, i) => {
+        if (!e.mesh || e.mesh.destroyed) return;
         const p = bayWorldPos(i);
-        item.transform.localPosition = new Laya.Vector3(p.x, 0.55, p.z);
-        truckRoot.addChild(item);
-        bayMeshes[i] = item;
+        const tr = e.mesh.transform;
+        if (Math.abs(tr.localPositionX - p.x) < 1e-3 && Math.abs(tr.localPositionY - p.y) < 1e-3) return;
+        const gen = animGen;
+        Laya.Tween.killAll(tr, false);
+        Laya.Tween.create(tr).to("localPositionX", p.x).to("localPositionY", p.y).to("localPositionZ", p.z).duration(200 * SLOW).then(() => gen === animGen && logBayAlign(cargo.indexOf(e)));
+      });
+    }
+    function land(e) {
+      const i = cargo.indexOf(e);
+      if (i < 0 || e.mesh) return;
+      const m = makeFurniture(e.c, false, false);
+      m.transform.localScale = new Laya.Vector3(CARGO_S, CARGO_S, CARGO_S);
+      m.transform.localPosition = bayWorldPos(i);
+      truckRoot.addChild(m);
+      e.mesh = m;
+      logBayAlign(i);
+      tryPack(e.pack);
+      renderUI();
+    }
+    function tryPack(id) {
+      const g = id ? cargo.filter((x) => x.pack === id) : [];
+      if (g.length !== 3 || g.some((x) => !x.mesh)) return;
+      const gen = animGen;
+      packing++;
+      console.log("RR_PACK", g[0].c, "slots", g.map((x) => cargo.indexOf(x)).join(","));
+      const mid = g[1].mesh.transform.position.clone();
+      for (const x of g) {
+        Laya.Tween.killAll(x.mesh.transform, false);
+        Laya.Tween.create(x.mesh.transform).to("localPositionX", mid.x).to("localPositionY", mid.y + 0.25).to("localPositionZ", mid.z).to("localScaleX", 0.3).to("localScaleY", 0.3).to("localScaleZ", 0.3).duration(260 * SLOW);
       }
-      logBayAlign();
+      Laya.timer.once(260 * SLOW, null, () => {
+        if (gen !== animGen) return;
+        for (const x of g) x.mesh.destroy();
+        cargo = cargo.filter((x) => !g.includes(x));
+        if (levelIndex === 0 && g[0].c === "红") l1RedPacked = true;
+        const box = new Laya.Sprite3D("pack");
+        boxPart(box, 0.62, 0.5, 0.62, 0, 0.25, 0, matRGB(0.84, 0.66, 0.42));
+        boxPart(box, 0.64, 0.1, 0.2, 0, 0.42, 0, mat(g[0].c, 1.1));
+        box.transform.localPosition = new Laya.Vector3(mid.x, mid.y + 0.1, mid.z);
+        flyRoot.addChild(box);
+        spawnPickupPuff(mid.x, mid.y, mid.z);
+        const tr = box.transform;
+        Laya.Tween.create(tr).to("localPositionY", mid.y + 0.9).duration(180 * SLOW).then(() => {
+          Laya.Tween.create(tr).to("localPositionY", mid.y + 4.5).to("localPositionZ", mid.z - 2.5).to("localScaleX", 0.35).to("localScaleY", 0.35).to("localScaleZ", 0.35).duration(420 * SLOW).then(() => {
+            if (!box.destroyed) box.destroy();
+            if (gen !== animGen) return;
+            packing--;
+            renderUI();
+          });
+        });
+        placeCargo();
+        renderUI();
+      });
     }
     function addDecor(floorW, floorD, doorX, frameMat) {
       const left = -floorW / 2;
@@ -983,8 +881,8 @@
       clearChildren(roomRoot);
       stackMeshes = [];
       const stacks = state.stacks;
-      const n = Math.max(stacks.length, 1);
-      const floorW = Math.max(5.4, n * (CELL + GAP) + 2.8);
+      const lv = LEVELS2[levelIndex];
+      const floorW = 6.16;
       const floorD = 4.8;
       const allClear = roomEmpty(state);
       const boost = allClear ? 1.18 : 1;
@@ -997,12 +895,12 @@
       }
       stacks.forEach((stack, si) => {
         var _a;
-        if (stack.length === 0 && !cleaned[si] && ((_a = LEVELS[levelIndex].stacks[si]) == null ? void 0 : _a.length)) {
+        if (stack.length === 0 && !cleaned[si] && ((_a = LEVELS2[levelIndex].stacks[si]) == null ? void 0 : _a.length)) {
           cleaned[si] = true;
           flashCells.push(si);
         }
         if (!cleaned[si]) return;
-        const { x, z } = stackWorldPos(si, n);
+        const { x, z } = stackLocalPos(si);
         const flashing = flashCells.includes(si);
         if (flashing) {
           boxPart(roomRoot, CELL * 1.55, 0.012, CELL * 1.55, x, 4e-3, z, glowMat(1, 0.93, 0.72));
@@ -1028,7 +926,7 @@
       addDecor(floorW, floorD, doorX, wallDark);
       stacks.forEach((stack, si) => {
         const col = [];
-        const { x, z } = stackWorldPos(si, n);
+        const { x, z } = stackLocalPos(si);
         stack.forEach((c, bi) => {
           const isTop = bi === stack.length - 1;
           const furn = makeFurniture(c, !isTop, isTop);
@@ -1039,8 +937,12 @@
         });
         stackMeshes.push(col);
       });
-      const maxH = Math.max(...stacks.map((s) => s.length), 1);
-      camBaseSize = Math.max(9.6, 7.6 + n * 0.28 + maxH * 0.42);
+      const maxH = Math.max(...lv.stacks.map((s) => s.length), 1);
+      camBaseSize = Math.max(9.6, 7.6 + lv.stacks.length * 0.28 + maxH * 0.42);
+      towerTops = lv.stacks.map((st, si) => {
+        const p = stackWorldPos(si);
+        return new Laya.Vector3(p.x, stackBaseY(st, st.length) * 1.05, p.z);
+      });
       applyCamView();
     }
     function pulseTop(mesh) {
@@ -1066,7 +968,8 @@
       return root;
     }
     function truckHome(side) {
-      const spots = [[-2.45, 3.35], [-3.15, 4.05], [2.45, 3.35], [3.15, 4.05]];
+      const x = truckHalf() + 0.32;
+      const spots = [[-x, 3.3], [-x, 4.15], [x, 3.3], [x, 4.15]];
       const p = spots[side] || spots[0];
       return new Laya.Vector3(p[0], 0, p[1]);
     }
@@ -1114,21 +1017,7 @@
       }
       return crew;
     }
-    function dropVisualCargo(bayIdx) {
-      if (!visualCargo.some(Boolean)) return;
-      let i = visualCargo[bayIdx] != null && state.slots[bayIdx] == null ? bayIdx : -1;
-      if (i < 0) {
-        for (let j = 4; j >= 0; j--) if (visualCargo[j] != null && state.slots[j] == null) {
-          i = j;
-          break;
-        }
-      }
-      if (i < 0) return;
-      visualCargo[i] = null;
-      rebuildTruck();
-      renderUI();
-    }
-    function carryOne(mesh, si, bayIdx, done, moverIdx = 0) {
+    function carryOne(mesh, si, e, done, moverIdx) {
       const mover = ensureCrew()[moverIdx];
       const home = truckHome(moverIdx);
       const gen = animGen;
@@ -1142,11 +1031,10 @@
         done();
       };
       const live = () => gen === animGen;
-      const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
+      const { x, z } = stackWorldPos(si);
       const door = new Laya.Vector3(doorPos.x, 0, doorPos.z);
       const pile = new Laya.Vector3(x - 0.2, 0, z + 0.25);
-      const bay = bayWorldPos(bayIdx);
-      const dropStand = new Laya.Vector3(bay.x, 0, 3.15);
+      const bayNow = () => bayWorldPos(Math.max(0, cargo.indexOf(e)));
       const mtr = mover.transform;
       crewBusyFlags[moverIdx] = true;
       logCrew();
@@ -1202,7 +1090,8 @@
             tweenXZ(mtr, door.x, door.z, 200, () => {
               releaseStack();
               console.log("RR_RELEASE", moverIdx, si, Math.round(Laya.timer.currTimer));
-              tweenXZ(mtr, dropStand.x, dropStand.z, 220, () => {
+              tweenXZ(mtr, bayNow().x, BAY_Z - 0.45, 220, () => {
+                const bay = bayNow();
                 const handWorld = mesh.destroyed ? bay.clone() : mesh.transform.position.clone();
                 if (!mesh.destroyed) {
                   mesh.removeSelf();
@@ -1211,22 +1100,22 @@
                 }
                 if (mesh.destroyed) {
                   releaseStack();
-                  dropVisualCargo(bayIdx);
+                  land(e);
                   tweenXZ(mtr, home.x, home.z, 240, () => {
                     finish();
                   });
                   return;
                 }
                 const tr = mesh.transform;
-                Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", 0.26).to("localScaleY", 0.26).to("localScaleZ", 0.26).duration(160 * SLOW).then(() => {
+                Laya.Tween.create(tr).to("localPositionX", bay.x).to("localPositionY", bay.y + 0.12).to("localPositionZ", bay.z).to("localScaleX", CARGO_S * 1.1).to("localScaleY", CARGO_S * 1.1).to("localScaleZ", CARGO_S * 1.1).duration(160 * SLOW).then(() => {
                   if (!live()) return;
-                  Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", 0.2).to("localScaleY", 0.18).to("localScaleZ", 0.2).duration(80 * SLOW).then(() => {
+                  Laya.Tween.create(tr).to("localPositionY", bay.y).to("localScaleX", CARGO_S).to("localScaleY", CARGO_S * 0.9).to("localScaleZ", CARGO_S).duration(80 * SLOW).then(() => {
                     if (!live()) return;
                     if (!mesh.destroyed) {
                       mesh.removeSelf();
                       mesh.destroy();
                     }
-                    dropVisualCargo(bayIdx);
+                    land(e);
                     tweenXZ(mtr, home.x, home.z, 240, () => {
                       mtr.localRotationEulerY = 180;
                       finish();
@@ -1239,49 +1128,8 @@
         });
       };
     }
-    function animateRemovals(beforeStacks, beforeMeshes, bayIdx, moverIdx, done) {
-      const rem = [];
-      for (let si = 0; si < beforeStacks.length; si++) {
-        const b = beforeStacks[si];
-        const a = state.stacks[si] || [];
-        for (let bi = a.length; bi < b.length; bi++) {
-          const mesh = beforeMeshes[si] && beforeMeshes[si][bi];
-          if (mesh) rem.push({ mesh, si, bi });
-        }
-      }
-      if (rem.length === 0) {
-        crewBusyFlags[moverIdx] = false;
-        logCrew();
-        done();
-        return;
-      }
-      rem.sort((u, v) => v.bi - u.bi);
-      const g = animGen;
-      let i = 0;
-      let active = 0;
-      const pull = (m) => {
-        if (g !== animGen) return;
-        if (i >= rem.length) {
-          if (--active === 0) done();
-          return;
-        }
-        const idx = i++;
-        const r = rem[idx];
-        heldMeshes.add(r.mesh);
-        carryOne(r.mesh, r.si, Math.min(4, bayIdx + idx), () => pull(m), m);
-      };
-      active = 1;
-      pull(moverIdx);
-      const helper = rem.length > 1 ? idleMover() : -1;
-      if (helper >= 0) {
-        crewBusyFlags[helper] = true;
-        logCrew();
-        active++;
-        pull(helper);
-      }
-    }
     function spawnClearFx(si) {
-      const { x, z } = stackWorldPos(si, Math.max(state.stacks.length, 1));
+      const { x, z } = stackLocalPos(si);
       const n = 10;
       for (let i = 0; i < n; i++) {
         const spark = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createBox(0.14, 0.14, 0.14));
@@ -1301,13 +1149,18 @@
         });
       }
     }
-    function onTrayClick(col) {
+    function onStackClick(si, bi) {
       var _a, _b;
       if (state.status !== "playing") return;
-      if (levelIndex === 1 && bubble.visible) hideBubble();
-      if (levelIndex === 0 && l1Beat === 1 && bubble.visible) {
-        l1Beat = 2;
-        hideBubble();
+      const st = state.stacks[si];
+      if (!st || bi !== st.length - 1) {
+        console.log("RR_BURIED", si, bi);
+        if (levelIndex === 1 && !buriedHintShown) {
+          buriedHintShown = true;
+          showBubble(COPY.L2_BURIED, 2200);
+        } else flash(COPY.BURIED, 800);
+        renderUI();
+        return;
       }
       const moverIdx = idleMover();
       if (moverIdx < 0) {
@@ -1316,75 +1169,71 @@
         renderUI();
         return;
       }
-      const bayIdx = state.slots.findIndex((s) => s == null);
-      const beforeSlots = state.slots.join(",");
-      const beforeStacks = state.stacks.map((s) => s.slice());
-      const beforeMeshes = stackMeshes;
-      const clickedCard = (_b = (_a = state.tray[col]) == null ? void 0 : _a[0]) != null ? _b : null;
-      const ok = clickTray(state, col);
-      if (!ok) {
-        flash("现在点不动", 800);
-        renderUI();
-        return;
+      const mesh = (_a = stackMeshes[si]) == null ? void 0 : _a[bi];
+      const r = clickStack(state, si, bi);
+      if (!r) return;
+      const e = { c: r.color, mesh: null, pack: 0 };
+      cargo.push(e);
+      if (r.packed) {
+        e.pack = ++packSeq;
+        cargo.filter((x) => x.c === r.color && !x.pack).forEach((x) => x.pack = e.pack);
       }
-      if (state.status === "lost" && levelIndex === 0) l1EverLost = true;
-      const stacksChanged = beforeStacks.some((s, i) => s.length !== (state.stacks[i] || []).length);
-      if (levelIndex === 0 && stacksChanged && l1Beat === 0) {
-        l1Beat = 1;
-        showBubble(COPY.L1_BUBBLE_1, 1800, () => {
-          l1Beat = 2;
-        });
-      } else if (levelIndex === 1 && state.status === "playing" && !l2WarnShown) {
-        const tops = new Set(freeTops(state));
-        const stuckGreen = state.slots.filter((c) => c === "绿" && !tops.has("绿")).length;
-        if (stuckGreen >= 3) {
-          l2WarnShown = true;
-          showBubble(COPY.L2_BUBBLE_WARN, 1500);
-        }
-      }
-      if (!stacksChanged) {
-        if (state.slots.join(",") !== beforeSlots) flash("放上车了", 400);
-        rebuildTruck();
-        renderUI();
-        return;
+      console.log("RR_CLICK", si, r.color, r.packed ? "PACK" : "-", `car ${state.car.length}/${state.slotCount}`, state.status);
+      if (state.status === "lost") {
+        lostAt = Date.now();
+        const gen = animGen;
+        Laya.timer.once(1e3, null, () => gen === animGen && renderUI());
       }
       crewBusyFlags[moverIdx] = true;
       logCrew();
-      const shown = beforeSlots.split(",").map((c, i) => c || visualCargo[i]);
-      if (bayIdx >= 0 && shown[bayIdx] == null) shown[bayIdx] = clickedCard;
-      visualCargo = shown;
-      let bay = bayIdx >= 0 ? bayIdx : 0;
-      rebuildTruck();
+      if (mesh) heldMeshes.add(mesh);
+      rebuildRoom(true);
+      const top = (_b = stackMeshes[si]) == null ? void 0 : _b[st.length - 1];
+      if (top) pulseTop(top);
+      if (flashCells.length) {
+        flashCells.forEach((i) => spawnClearFx(i));
+        flashCells = [];
+        const gen = animGen;
+        Laya.timer.once(1100, null, () => gen === animGen && rebuildRoom(true));
+      }
+      if (mesh) carryOne(mesh, si, e, () => renderUI(), moverIdx);
+      else {
+        crewBusyFlags[moverIdx] = false;
+        logCrew();
+        land(e);
+      }
       renderUI();
-      animateRemovals(beforeStacks, beforeMeshes, bay, moverIdx, () => {
-        rebuildRoom(true);
-        rebuildTruck();
-        state.stacks.forEach((stack, si) => {
-          if (stack.length === 0) return;
-          const wasLen = beforeStacks[si] ? beforeStacks[si].length : 0;
-          if (stack.length < wasLen) {
-            const mesh = stackMeshes[si][stack.length - 1];
-            if (mesh) pulseTop(mesh);
-          }
-        });
-        if (flashCells.length) {
-          const fading = flashCells.slice();
-          fading.forEach((si) => spawnClearFx(si));
-          flashCells = [];
-          Laya.timer.once(1100, null, () => {
-            if (crewBusyAny()) return;
-            if (flashCells.length === 0 && fading.length) rebuildRoom(true);
-          });
+    }
+    const _pv = new Laya.Vector4();
+    function itemScreen(si, bi) {
+      var _a, _b;
+      const m = (_a = stackMeshes[si]) == null ? void 0 : _a[bi];
+      if (!m || m.destroyed) return null;
+      const p = m.transform.position.clone();
+      p.y += ((_b = FURN_TOP[state.stacks[si][bi]]) != null ? _b : 0.6) * 0.5;
+      camera.worldToViewportPoint(p, _pv);
+      return _pv.clone();
+    }
+    function pickAt(x, y) {
+      const ppu = scene.height / camera.orthographicVerticalSize;
+      let best = null;
+      let bd = 0.55 * ppu;
+      state.stacks.forEach((st, si) => st.forEach((_, bi) => {
+        const v = itemScreen(si, bi);
+        const d = v ? Math.hypot(v.x - x, v.y - y) : Infinity;
+        if (d < bd) {
+          bd = d;
+          best = [si, bi];
         }
-        renderUI();
-      });
+      }));
+      return best;
     }
     function flash(msg, ms) {
       flashMsg = msg;
       flashUntil = Date.now() + ms;
     }
     const VIEW_TOP = 130;
-    const VIEW_BOTTOM_RATIO = 0.64;
+    const VIEW_BOTTOM_RATIO = 0.72;
     function layoutScene3D() {
       const w = W();
       const h = H();
@@ -1401,18 +1250,14 @@
         bubble.visible = false;
         return;
       }
-      if (levelIndex === 0 && l1Beat === 0 && !bubble.visible) showBubble(COPY.L1_BUBBLE_0);
-      if (levelIndex === 1 && !l2IntroDone) {
-        l2IntroDone = true;
-        showBubble(COPY.L2_BUBBLE_0, 2e3);
-      }
-      if (levelIndex === 1 && l2AfterLose) {
-        l2AfterLose = false;
-        showBubble(COPY.L2_HINT_AFTER_LOSE, 2e3);
-      }
+      if (levelIndex === 0) {
+        bubbleTx.text = COPY.L1_STEP[l1RedPacked ? 2 : cargo.some((e) => e.c === "红") ? 1 : 0];
+        bubble.visible = true;
+        bubbleUntil = 0;
+      } else if (bubbleUntil && Date.now() >= bubbleUntil) bubble.visible = false;
       if (!bubble.visible) return;
-      const bw = Math.min(w - 80, bubbleTx.textWidth + 64);
-      const bh = 76;
+      const bw = Math.min(w - 60, bubbleTx.textWidth + 64);
+      const bh = 70;
       bubble.graphics.clear();
       bubble.graphics.drawRoundRect(0, 0, bw, bh, 28, 28, 28, 28, "#fff6e4", "#c9a56a", 3);
       bubble.size(bw, bh);
@@ -1422,8 +1267,13 @@
       bubbleTx.height = bh;
       bubbleTx.valign = "middle";
     }
+    const STAR = [0, -14, 4, -4, 14, -4, 6, 2, 9, 14, 0, 7, -9, 14, -6, 2, -14, -4, -4, -4];
+    function drawStars(g, x0, y, lit2, k, step) {
+      for (let i = 0; i < 3; i++)
+        g.drawPoly(x0 + i * step, y, STAR.map((v) => v * k), i < lit2 ? "#ffd56a" : "#5a6570", "#222", 1 + k);
+    }
     function renderUI() {
-      var _a, _b, _c;
+      var _a;
       const w = W();
       const h = H();
       layoutScene3D();
@@ -1443,103 +1293,64 @@
       badge.x = 24;
       badge.y = 42;
       hud.addChild(badge);
+      const nStars = starsOf(state, LEVELS2[levelIndex]);
       const stars = new Laya.Sprite();
-      for (let i = 0; i < 3; i++) {
-        const lit2 = i < levelIndex || i === levelIndex && state.status === "won";
-        const sx = i * 40;
-        stars.graphics.drawPoly(sx + 16, 16, [0, -14, 4, -4, 14, -4, 6, 2, 9, 14, 0, 7, -9, 14, -6, 2, -14, -4, -4, -4], lit2 ? "#ffd56a" : "#5a6570", "#222", 1);
-      }
+      drawStars(stars.graphics, 16, 16, nStars, 1, 40);
       stars.x = w / 2 - 56;
       stars.y = 48;
       hud.addChild(stars);
-      const nameTx = makeText((_a = LEVEL_TITLE[levelIndex]) != null ? _a : COPY.LEVEL_TITLE_L1, 22, "#f0e6d8");
+      const nameTx = makeText((_a = LEVEL_TITLE[levelIndex]) != null ? _a : "", 22, "#f0e6d8");
       nameTx.width = w;
-      nameTx.y = 80;
+      nameTx.y = 85;
       hud.addChild(nameTx);
-      trayLayer.removeChildren();
+      ruleTx.visible = levelIndex === 0 && state.status === "playing";
+      ruleTx.width = w;
+      ruleTx.y = 114;
       overlay.removeChildren();
-      const trayY = Math.floor(h * 0.66);
-      const filled = [0, 1, 2, 3, 4].filter((i) => state.slots[i] != null || visualCargo[i] != null).length;
-      if (state.status === "playing" && renderUI._lastFill !== filled) {
-        renderUI._lastFill = filled;
-        console.log("RR_TRUCK", filled);
+      overlay.graphics.clear();
+      const n = state.car.length;
+      if (state.status === "playing" && renderUI._lastFill !== n) {
+        renderUI._lastFill = n;
+        console.log("RR_TRUCK", n);
       }
-      status.text = COPY.STATUS_TRUCK(filled) + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
+      status.text = COPY.STATUS_TRUCK(n, state.slotCount) + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
       status.visible = state.status === "playing";
       status.width = w;
-      status.y = trayY - 40;
-      const trayPanel = new Laya.Sprite();
-      trayPanel.graphics.drawRoundRect(12, trayY - 8, w - 24, 200, 28, 28, 28, 28, "rgba(255,248,235,0.18)", "#d9c4a0", 2);
-      trayLayer.addChild(trayPanel);
-      const cols = state.tray.length;
-      const cardW = Math.min(110, (w - 40) / cols - 6);
-      const cardH = 120;
-      const gap = 6;
-      const trayStart = (w - (cardW + gap) * cols + gap) / 2;
-      const cardXs = [];
-      state.tray.forEach((col, ci) => {
-        const x = trayStart + ci * (cardW + gap);
-        const y = trayY + 18;
-        cardXs.push(x);
-        if (col.length === 0) {
-          const empty = new Laya.Sprite();
-          empty.graphics.drawRoundRect(0, 0, cardW, cardH, 20, 20, 20, 20, "rgba(232,221,208,0.35)", "#cbb89a", 3);
-          empty.x = x;
-          empty.y = y;
-          trayLayer.addChild(empty);
-          return;
-        }
-        const front = col[0];
-        const blk = makeBlock2D(front, cardW, cardH, col.length, false);
-        blk.x = x;
-        blk.y = y;
-        if (state.status === "playing") {
-          blk.mouseEnabled = true;
-          blk.hitArea = new Laya.Rectangle(0, 0, cardW, cardH);
-          blk.on(Laya.Event.CLICK, null, () => onTrayClick(ci));
-          blk.graphics.drawRoundRect(-5, -5, cardW + 10, cardH + 10, 22, 22, 22, 22, null, "#ffffff", 5);
-        }
-        trayLayer.addChild(blk);
-      });
-      syncTrayIcons(state.tray, cardXs, cardW, trayY + 18, cardH);
-      const endReady = state.status !== "playing" && !crewBusyAny();
-      btnNext.visible = levelIndex < LEVELS.length - 1 && state.status === "won" && endReady;
+      status.y = Math.floor(h * VIEW_BOTTOM_RATIO) + 14;
+      const endReady = state.status === "won" ? !crewBusyAny() && packing === 0 : state.status === "lost" ? cargo.every((e) => e.mesh) || Date.now() - lostAt >= 1e3 : false;
+      btnNext.visible = levelIndex < LEVELS2.length - 1 && state.status === "won" && endReady;
       btnRestart.visible = !btnNext.visible && !(levelIndex === 0 && state.status === "playing" && !l1EverLost) && (state.status === "playing" || endReady);
-      if (btnRestart.visible && btnNext.visible) {
-        btnRestart.x = w / 2 - 220;
-        btnNext.x = w / 2 + 10;
-      } else {
-        btnRestart.x = w / 2 - 105;
-        btnNext.x = w / 2 - 105;
-      }
+      btnRestart.x = w / 2 - 105;
       btnRestart.y = h - 100;
-      btnNext.x = w / 2 + 10;
+      btnNext.x = w / 2 - 105;
       btnNext.y = h - 100;
-      btnRestart.mouseEnabled = true;
-      btnNext.mouseEnabled = true;
       ui.setChildIndex(btnRestart, ui.numChildren - 1);
       ui.setChildIndex(btnNext, ui.numChildren - 1);
-      banner.visible = state.status !== "playing" && !crewBusyAny();
+      banner.visible = endReady;
       banner.mouseEnabled = false;
-      if (state.status === "won") {
-        banner.text = levelIndex >= LEVELS.length - 1 ? COPY.WIN_LAST : (_b = WIN_COPY[levelIndex]) != null ? _b : COPY.WIN_L1;
-      } else if (state.status === "lost") {
-        banner.text = (_c = LOSE_COPY[levelIndex]) != null ? _c : COPY.LOSE;
-      }
+      if (state.status === "won") banner.text = WIN_COPY[levelIndex];
+      else if (state.status === "lost") banner.text = LOSE_COPY[levelIndex];
       banner.width = w;
-      banner.y = Math.floor(h * 0.28);
+      banner.y = Math.floor(h * 0.3);
       banner.color = state.status === "lost" ? "#ff6b6b" : "#2ecc71";
       banner.stroke = 6;
       banner.strokeColor = "#111111";
-      trayLayer.mouseEnabled = state.status === "playing";
-      if (state.status !== "playing") {
-        const mask = new Laya.Sprite();
-        mask.mouseEnabled = false;
-        const maskBottom = h - 118;
-        const maskH = Math.max(0, maskBottom - (trayY - 10));
-        if (maskH > 0) mask.graphics.drawRect(0, trayY - 10, w, maskH, "rgba(0,0,0,0.35)");
-        overlay.addChild(mask);
-      }
+      if (endReady) {
+        const starH = state.status === "won" ? 96 : 0;
+        overlay.graphics.drawRoundRect(24, banner.y - 36 - starH, w - 48, banner.textHeight + 72 + starH, 32, 32, 32, 32, "rgba(20,24,32,0.55)", null, 0);
+        if (starH) drawStars(overlay.graphics, w / 2 - 100, banner.y - 36 - starH / 2 + 18, nStars, 3, 100);
+        if (renderUI._endLogged !== state.status + levelIndex) {
+          renderUI._endLogged = state.status + levelIndex;
+          console.log(
+            "RR_END",
+            state.status,
+            "inflight",
+            cargo.filter((e) => !e.mesh).length,
+            state.status === "lost" ? "waited " + (Date.now() - lostAt) : `stars ${nStars} peak ${state.peak}/${LEVELS2[levelIndex].star3MaxPeak} items ${state.itemUses}`
+          );
+        }
+      } else renderUI._endLogged = "";
+      ui.setChildIndex(overlay, ui.getChildIndex(banner));
       layoutBubble(w);
       ui.setChildIndex(bubble, ui.numChildren - 1);
     }
@@ -1550,11 +1361,15 @@
     const ZOOM_MAX = 1.6;
     const DRAG_PX = 8;
     let camBaseSize = camera.orthographicVerticalSize;
+    let towerTops = [];
     let camYaw = 0;
     let camPitch = 0;
     const PITCH_MAX = 15;
-    let camZoom = 1;
+    const ZOOM_Q = Number(new URLSearchParams(location.search).get("zoom"));
+    let camZoom = ZOOM_Q > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, ZOOM_Q)) : 1;
     let camResetTween = false;
+    const NEED_W = 7.3;
+    const YAW_FIT = 0.3;
     const CAM_OFF = new Laya.Vector3(CAM_POS.x - CAM_LOOK.x, CAM_POS.y - CAM_LOOK.y, CAM_POS.z - CAM_LOOK.z);
     const CAM_R = Math.hypot(CAM_OFF.x, CAM_OFF.y, CAM_OFF.z);
     const CAM_HL = Math.hypot(CAM_OFF.x, CAM_OFF.z);
@@ -1571,7 +1386,22 @@
       );
       camera.transform.lookAt(CAM_LOOK, new Laya.Vector3(0, 1, 0));
       const pitchFit = 1 + 0.12 * (Math.abs(camPitch) / PITCH_MAX);
-      camera.orthographicVerticalSize = camBaseSize / camZoom * pitchFit;
+      const yawFit = 1 + YAW_FIT * (Math.abs(camYaw) / YAW_MAX);
+      const aspect = W() / Math.max(220, H() * VIEW_BOTTOM_RATIO - VIEW_TOP);
+      const size = Math.max(camBaseSize, NEED_W / aspect) / camZoom * pitchFit * yawFit;
+      camera.orthographicVerticalSize = size;
+      const pos = camera.transform.position.clone();
+      const f = new Laya.Vector3(CAM_LOOK.x - pos.x, CAM_LOOK.y - pos.y, CAM_LOOK.z - pos.z);
+      Laya.Vector3.normalize(f, f);
+      const r = new Laya.Vector3();
+      Laya.Vector3.cross(f, new Laya.Vector3(0, 1, 0), r);
+      Laya.Vector3.normalize(r, r);
+      const u = new Laya.Vector3();
+      Laya.Vector3.cross(r, f, u);
+      let top = -Infinity;
+      for (const t of towerTops) top = Math.max(top, (t.x - CAM_LOOK.x) * u.x + (t.y - CAM_LOOK.y) * u.y + (t.z - CAM_LOOK.z) * u.z);
+      const lift = Math.max(0, top + 0.35 - size / 2);
+      if (lift > 0) camera.transform.position = new Laya.Vector3(pos.x + u.x * lift, pos.y + u.y * lift, pos.z + u.z * lift);
     }
     {
       const cssPerStage = () => {
@@ -1655,6 +1485,12 @@
           pitchAtDrag = camPitch;
         }
         if (p.room && !p.dragged && ptrs.size === 0) {
+          const hit = pickAt(e.stageX, e.stageY);
+          if (hit) {
+            lastTapT = 0;
+            onStackClick(hit[0], hit[1]);
+            return;
+          }
           const now = Laya.timer.currTimer;
           const thr = DRAG_PX * 3 / cssPerStage();
           if (now - lastTapT < 900 && Math.hypot(p.x - lastTapX, p.y - lastTapY) < thr) {
@@ -1691,9 +1527,19 @@
       layoutScene3D();
       renderUI();
     });
+    globalThis.__rr = {
+      items: () => state.stacks.map((st, si) => st.map((c, bi) => {
+        const v = itemScreen(si, bi);
+        return v && { si, bi, c, x: Math.round(v.x), y: Math.round(v.y) };
+      })),
+      state: () => JSON.parse(JSON.stringify(state)),
+      cargo: () => cargo.map((e) => [e.c, !!e.mesh, e.pack]),
+      cam: () => [camYaw, camPitch, camZoom, camera.orthographicVerticalSize],
+      level: () => levelIndex,
+      stage: () => [W(), H()]
+    };
     buildTruckBody();
     rebuildRoom(true);
-    rebuildTruck();
     ensureCrew();
     renderUI();
   }
