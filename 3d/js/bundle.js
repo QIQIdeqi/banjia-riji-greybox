@@ -181,6 +181,8 @@
     let animating = false;
     let stackMeshes = [];
     let bayMeshes = [null, null, null, null, null];
+    let cleaned = [];
+    let flashCells = [];
     const scene = new Laya.Scene3D();
     scene.name = "Room3D";
     Laya.stage.addChild(scene);
@@ -192,13 +194,20 @@
     scene.addChild(camera);
     camera.transform.position = new Laya.Vector3(7.2, 10.2, 7.8);
     camera.transform.lookAt(new Laya.Vector3(0, 1, 1.2), new Laya.Vector3(0, 1, 0));
-    scene.ambientColor = new Laya.Color(0.58, 0.56, 0.55);
+    scene.ambientMode = Laya.AmbientMode.SolidColor;
+    scene.ambientColor = new Laya.Color(0.62, 0.59, 0.57);
     const lightNode = new Laya.Sprite3D("dirLight");
     const light = lightNode.addComponent(Laya.DirectionLightCom);
     light.color = new Laya.Color(1, 0.98, 0.94);
-    light.intensity = 0.9;
-    lightNode.transform.localRotationEuler = new Laya.Vector3(-42, 35, 0);
+    light.intensity = 1;
+    lightNode.transform.localRotationEuler = new Laya.Vector3(-50, 30, 0);
     scene.addChild(lightNode);
+    const fillNode = new Laya.Sprite3D("fillLight");
+    const fill = fillNode.addComponent(Laya.DirectionLightCom);
+    fill.color = new Laya.Color(0.8, 0.85, 1);
+    fill.intensity = 0.45;
+    fillNode.transform.localRotationEuler = new Laya.Vector3(-30, -140, 0);
+    scene.addChild(fillNode);
     const roomRoot = new Laya.Sprite3D("room");
     scene.addChild(roomRoot);
     const truckRoot = new Laya.Sprite3D("truck");
@@ -230,6 +239,8 @@
       clearChildren(flyRoot);
       state = cloneLevel(LEVELS[levelIndex]);
       flashMsg = "";
+      cleaned = [];
+      flashCells = [];
       rebuildRoom(true);
       rebuildTruck();
       renderUI();
@@ -240,6 +251,8 @@
         levelIndex++;
         state = cloneLevel(LEVELS[levelIndex]);
         flashMsg = "";
+        cleaned = [];
+        flashCells = [];
         rebuildRoom(true);
         rebuildTruck();
         renderUI();
@@ -309,12 +322,24 @@
       const rgb = COLOR_RGB[color] || [0.6, 0.6, 0.6];
       return new Laya.Color(Math.min(1, rgb[0] * k), Math.min(1, rgb[1] * k), Math.min(1, rgb[2] * k), 1);
     }
-    function mat(color, k) {
-      const m = new Laya.UnlitMaterial();
-      m.albedoColor = tint(color, k);
+    const SHINE = { 红: 0.05, 黄: 0.12, 绿: 0.3, 蓝: 0.6 };
+    function lit(r, g, b, shininess, spec = 0.25) {
+      const m = new Laya.BlinnPhongMaterial();
+      m.albedoColor = new Laya.Color(r, g, b, 1);
+      m.shininess = shininess;
+      m.specularColor = new Laya.Color(spec, spec, spec, 1);
       return m;
     }
+    function mat(color, k) {
+      var _a;
+      const c = tint(color, k);
+      const sh = (_a = SHINE[color]) != null ? _a : 0.2;
+      return lit(c.r, c.g, c.b, sh, sh > 0.4 ? 0.5 : 0.2);
+    }
     function matRGB(r, g, b) {
+      return lit(r, g, b, 0.15);
+    }
+    function glowMat(r, g, b) {
       const m = new Laya.UnlitMaterial();
       m.albedoColor = new Laya.Color(r, g, b, 1);
       return m;
@@ -447,15 +472,35 @@
       const n = Math.max(stacks.length, 1);
       const floorW = Math.max(4.2, n * (CELL + GAP) + 1.8);
       const floorD = 4;
-      const plankA = matRGB(0.55, 0.42, 0.28);
-      const plankB = matRGB(0.48, 0.36, 0.24);
+      const allClear = roomEmpty(state);
+      const boost = allClear ? 1.18 : 1;
+      const plankA = matRGB(0.55 * boost, 0.42 * boost, 0.28 * boost);
+      const plankB = matRGB(0.48 * boost, 0.36 * boost, 0.24 * boost);
       const stripes = 8;
       for (let i = 0; i < stripes; i++) {
         const z = -floorD / 2 + (i + 0.5) * (floorD / stripes);
         boxPart(roomRoot, floorW, 0.06, floorD / stripes - 0.02, 0, -0.03, z, i % 2 ? plankA : plankB);
       }
-      const wallMat = matRGB(0.9, 0.72, 0.62);
-      const wallDark = matRGB(0.75, 0.58, 0.5);
+      stacks.forEach((stack, si) => {
+        var _a;
+        if (stack.length === 0 && !cleaned[si] && ((_a = LEVELS[levelIndex].stacks[si]) == null ? void 0 : _a.length)) {
+          cleaned[si] = true;
+          flashCells.push(si);
+        }
+        if (!cleaned[si]) return;
+        const x = stackWorldX(si, n);
+        const flashing = flashCells.includes(si);
+        if (flashing) {
+          boxPart(roomRoot, CELL * 1.55, 0.012, CELL * 1.55, x, 4e-3, 0, glowMat(1, 0.93, 0.72));
+          boxPart(roomRoot, CELL * 1.2, 0.02, CELL * 1.2, x, 0.012, 0, glowMat(1, 0.98, 0.86));
+          boxPart(roomRoot, CELL * 0.9, 0.03, CELL * 0.9, x, 0.022, 0, glowMat(1, 1, 0.97));
+        } else {
+          boxPart(roomRoot, CELL * 1.12, 0.012, CELL * 1.12, x, 4e-3, 0, glowMat(0.95, 0.84, 0.62));
+          boxPart(roomRoot, CELL * 0.96, 0.024, CELL * 0.96, x, 0.012, 0, glowMat(0.99, 0.93, 0.76));
+        }
+      });
+      const wallMat = matRGB(Math.min(1, 0.9 * boost), Math.min(1, 0.72 * boost), Math.min(1, 0.62 * boost));
+      const wallDark = matRGB(Math.min(1, 0.75 * boost), Math.min(1, 0.58 * boost), Math.min(1, 0.5 * boost));
       const doorW = 1.1;
       const backLeftW = floorW * 0.55;
       boxPart(roomRoot, backLeftW, 2, 0.1, -floorW / 2 + backLeftW / 2, 1, -floorD / 2, wallMat);
@@ -577,6 +622,13 @@
             if (mesh) pulseTop(mesh);
           }
         });
+        if (flashCells.length) {
+          const fading = flashCells;
+          flashCells = [];
+          Laya.timer.once(1300, null, () => {
+            if (flashCells.length === 0 && fading.length) rebuildRoom(true);
+          });
+        }
         animating = false;
         renderUI();
       });
