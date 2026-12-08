@@ -205,7 +205,7 @@
   };
   var CELL = 1;
   var GAP = 0.12;
-  var FURN_TOP = { 红: 0.78, 黄: 0.7, 蓝: 0.9, 绿: 0.62, 紫: 0.72, 橙: 0.48 };
+  var FURN_TOP = { 红: 0.86, 黄: 0.7, 蓝: 0.9, 绿: 0.62, 紫: 0.72, 橙: 0.48 };
   var STACK_GAP = 0.01;
   function stackBaseY(stack, bi) {
     var _a;
@@ -564,8 +564,8 @@
       parent.addChild(m);
       return m;
     }
-    function spherePart(parent, radius, x, y, z, material, sx = 1, sy = 1, sz = 1) {
-      const m = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(radius, 10, 10));
+    function spherePart(parent, radius, x, y, z, material, sx = 1, sy = 1, sz = 1, seg = 10) {
+      const m = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createSphere(radius, seg, seg));
       m.meshRenderer.sharedMaterial = material;
       m.transform.localPosition = new Laya.Vector3(x, y, z);
       m.transform.localScale = new Laya.Vector3(sx, sy, sz);
@@ -578,6 +578,8 @@
       const main = mat(color, k);
       const dark = mat(color, k * 0.7);
       const light2 = mat(color, Math.min(1.2, k * 1.15));
+      const wk = Math.min(1.2, k / 0.78);
+      const wood = lit(0.35 * wk, 0.22 * wk, 0.14 * wk, 0.1, 0.1);
       if (freeTop) {
         addColorOutline(root, color);
         const blob = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(CELL * 0.95 / 2 / 1.05, 4e-3, 20));
@@ -589,11 +591,30 @@
       }
       switch (color) {
         case "红": {
-          boxPart(root, 0.78, 0.18, 0.48, 0, 0.2, 0.06, dark);
-          spherePart(root, 0.28, 0, 0.32, 0.08, main, 1.55, 0.55, 1.05);
-          spherePart(root, 0.26, 0, 0.52, -0.18, dark, 1.55, 0.7, 0.55);
-          spherePart(root, 0.16, -0.4, 0.38, 0.05, light2, 0.85, 0.95, 1.1);
-          spherePart(root, 0.16, 0.4, 0.38, 0.05, light2, 0.85, 0.95, 1.1);
+          boxPart(root, 0.52, 0.49, 0.26, 0, 0.485, -0.26, main);
+          boxPart(root, 0.66, 0.49, 0.12, 0, 0.485, -0.26, main);
+          cylPart(root, 0.07, 0.49, -0.26, 0.485, -0.32, main, 10);
+          cylPart(root, 0.07, 0.49, -0.26, 0.485, -0.2, main, 10);
+          cylPart(root, 0.07, 0.49, 0.26, 0.485, -0.32, main, 10);
+          cylPart(root, 0.07, 0.49, 0.26, 0.485, -0.2, main, 10);
+          cylPart(root, 0.13, 0.4, 0, 0.73, -0.26, main, 12).transform.localRotationEuler = new Laya.Vector3(0, 0, 90);
+          spherePart(root, 0.13, -0.2, 0.73, -0.26, main, 1, 1, 1, 8);
+          spherePart(root, 0.13, 0.2, 0.73, -0.26, main, 1, 1, 1, 8);
+          boxPart(root, 0.62, 0.125, 0.64, 0, 0.1625, 0.04, dark);
+          boxPart(root, 0.62, 0.25, 0.51, 0, 0.34, 0.095, light2);
+          boxPart(root, 0.5, 0.25, 0.06, 0, 0.34, 0.38, light2);
+          cylPart(root, 0.06, 0.25, -0.25, 0.34, 0.35, light2, 10);
+          cylPart(root, 0.06, 0.25, 0.25, 0.34, 0.35, light2, 10);
+          boxPart(root, 0.135, 0.33, 0.67, -0.3675, 0.265, -0.025, main);
+          cylPart(root, 0.12, 0.7, -0.36, 0.527, 0.01, main, 16).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
+          spherePart(root, 0.12, -0.36, 0.527, 0.36, main, 1, 1, 0.5, 8);
+          boxPart(root, 0.135, 0.33, 0.67, 0.3675, 0.265, -0.025, main);
+          cylPart(root, 0.12, 0.7, 0.36, 0.527, 0.01, main, 16).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
+          spherePart(root, 0.12, 0.36, 0.527, 0.36, main, 1, 1, 0.5, 8);
+          cylPart(root, 0.045, 0.12, -0.32, 0.06, 0.27, wood, 10);
+          cylPart(root, 0.045, 0.12, -0.32, 0.06, -0.25, wood, 10);
+          cylPart(root, 0.045, 0.12, 0.32, 0.06, 0.27, wood, 10);
+          cylPart(root, 0.045, 0.12, 0.32, 0.06, -0.25, wood, 10);
           break;
         }
         case "黄": {
@@ -713,13 +734,19 @@
     function addColorOutline(root, color) {
       const rgb = COLOR_RGB[color] || [1, 1, 1];
       const W2 = 1.12;
-      const o = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
+      let o = lit(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25), 0.02, 0.02);
+      if (color === "红") {
+        const u = glowMat(Math.min(1, rgb[0] + 0.25), Math.min(1, rgb[1] + 0.25), Math.min(1, rgb[2] + 0.25));
+        u.cull = Laya.RenderState.CULL_FRONT;
+        o = u;
+      }
       switch (color) {
         case "红":
-          spherePart(root, 0.32, 0, 0.32, 0.08, o, 1.7 * W2, 0.6, 1.2 * W2);
-          spherePart(root, 0.3, 0, 0.52, -0.18, o, 1.7 * W2, 0.75, 0.65 * W2);
-          spherePart(root, 0.2, -0.4, 0.38, 0.05, o, 0.95 * W2, 1.05, 1.2 * W2);
-          spherePart(root, 0.2, 0.4, 0.38, 0.05, o, 0.95 * W2, 1.05, 1.2 * W2);
+          boxPart(root, 0.9744, 0.36, 0.8624, 0, 0.27, 0.028, o);
+          boxPart(root, 0.7392, 0.5, 0.2912, 0, 0.49, -0.2912, o);
+          cylPart(root, 0.135, 0.7392, 0, 0.73, -0.2912, o, 12).transform.localRotationEuler = new Laya.Vector3(0, 0, 90);
+          cylPart(root, 0.135, 0.784, -0.4032, 0.527, 0.0112, o, 14).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
+          cylPart(root, 0.135, 0.784, 0.4032, 0.527, 0.0112, o, 14).transform.localRotationEuler = new Laya.Vector3(90, 0, 0);
           break;
         case "黄":
           boxPart(root, 0.88 * W2, 0.58, 0.88 * W2, 0, 0.3, 0, o);
@@ -1021,6 +1048,20 @@
       }
       return crew;
     }
+    function dropVisualCargo(bayIdx) {
+      if (!visualCargo.some(Boolean)) return;
+      let i = visualCargo[bayIdx] != null && state.slots[bayIdx] == null ? bayIdx : -1;
+      if (i < 0) {
+        for (let j = 4; j >= 0; j--) if (visualCargo[j] != null && state.slots[j] == null) {
+          i = j;
+          break;
+        }
+      }
+      if (i < 0) return;
+      visualCargo[i] = null;
+      rebuildTruck();
+      renderUI();
+    }
     function carryOne(mesh, si, bayIdx, done, moverIdx = 0) {
       const mover = ensureCrew()[moverIdx];
       const home = truckHome(moverIdx);
@@ -1102,6 +1143,7 @@
                 }
                 if (mesh.destroyed) {
                   releaseStack();
+                  dropVisualCargo(bayIdx);
                   tweenXZ(mtr, home.x, home.z, 240, () => {
                     finish();
                   });
@@ -1116,6 +1158,7 @@
                       mesh.removeSelf();
                       mesh.destroy();
                     }
+                    dropVisualCargo(bayIdx);
                     tweenXZ(mtr, home.x, home.z, 240, () => {
                       mtr.localRotationEulerY = 180;
                       finish();
@@ -1189,6 +1232,7 @@
       }
     }
     function onTrayClick(col) {
+      var _a, _b;
       if (state.status !== "playing") return;
       if (levelIndex === 1 && bubble.visible) hideBubble();
       if (levelIndex === 0 && l1Beat === 1 && bubble.visible) {
@@ -1205,6 +1249,7 @@
       const beforeSlots = state.slots.join(",");
       const beforeStacks = state.stacks.map((s) => s.slice());
       const beforeMeshes = stackMeshes;
+      const clickedCard = (_b = (_a = state.tray[col]) == null ? void 0 : _a[0]) != null ? _b : null;
       const ok = clickTray(state, col);
       if (!ok) {
         flash("现在点不动", 800);
@@ -1233,18 +1278,10 @@
         return;
       }
       crewBusyFlags[moverIdx] = true;
-      const movedColor = beforeStacks.flatMap((s, si) => {
-        const a = state.stacks[si] || [];
-        return s.slice(a.length);
-      })[0];
+      const shown = beforeSlots.split(",").map((c, i) => c || visualCargo[i]);
+      if (bayIdx >= 0 && shown[bayIdx] == null) shown[bayIdx] = clickedCard;
+      visualCargo = shown;
       let bay = bayIdx >= 0 ? bayIdx : 0;
-      if (movedColor) {
-        if (!(state.slots[bay] == null && visualCargo[bay] == null)) {
-          const vi = visualCargo.findIndex((c, i) => c == null && state.slots[i] == null);
-          if (vi >= 0) bay = vi;
-        }
-        visualCargo[bay] = movedColor;
-      }
       rebuildTruck();
       renderUI();
       animateRemovals(beforeStacks, beforeMeshes, bay, moverIdx, () => {
@@ -1409,7 +1446,7 @@
       btnNext.mouseEnabled = true;
       ui.setChildIndex(btnRestart, ui.numChildren - 1);
       ui.setChildIndex(btnNext, ui.numChildren - 1);
-      banner.visible = state.status !== "playing";
+      banner.visible = state.status !== "playing" && !crewBusyAny();
       banner.mouseEnabled = false;
       if (state.status === "won") {
         banner.text = levelIndex >= LEVELS.length - 1 ? COPY.WIN_LAST : (_b = WIN_COPY[levelIndex]) != null ? _b : COPY.WIN_L1;
