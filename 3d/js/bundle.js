@@ -69,26 +69,83 @@
 
   // src/game/logic.ts
   var SLOT_COUNT = 7;
+  var TEMP_MAX = 3;
+  var ITEMS_FROM_LEVEL = 5;
   var LEVELS2 = LEVELS;
   function cloneLevel(level) {
     var _a;
-    return { stacks: level.stacks.map((s) => s.slice()), car: [], slotCount: (_a = level.slotCount) != null ? _a : SLOT_COUNT, status: "playing", peak: 0, itemUses: 0 };
+    const n = (_a = level.slotCount) != null ? _a : SLOT_COUNT;
+    return { stacks: level.stacks.map((s) => s.slice()), temp: [], hist: [], slotBase: n, car: [], slotCount: n, status: "playing", peak: 0, itemUses: 0 };
+  }
+  function cloneState(s) {
+    return __spreadProps(__spreadValues({}, s), { stacks: s.stacks.map((x) => x.slice()), car: s.car.slice(), temp: s.temp.slice(), hist: s.hist.map((h) => ({ stacks: h.stacks.map((x) => x.slice()), car: h.car.slice(), temp: h.temp.slice() })) });
   }
   function roomEmpty(state) {
-    return state.stacks.every((s) => s.length === 0);
+    return state.temp.length === 0 && state.stacks.every((s) => s.length === 0);
+  }
+  var snap = (s) => ({ stacks: s.stacks.map((x) => x.slice()), car: s.car.slice(), temp: s.temp.slice() });
+  function place(state, color) {
+    state.car.push(color);
+    const packed = state.car.filter((c) => c === color).length === 3;
+    if (packed) state.car = state.car.filter((c) => c !== color);
+    state.peak = Math.max(state.peak, state.car.length);
+    settle(state);
+    return { color, packed };
+  }
+  function settle(state) {
+    if (state.car.length >= state.slotCount) state.status = "lost";
+    else if (roomEmpty(state)) state.status = "won";
+    else state.status = "playing";
   }
   function clickStack(state, si, bi) {
     const st = state.stacks[si];
     if (state.status !== "playing" || !st || st.length === 0) return null;
     if (bi !== void 0 && bi !== st.length - 1) return null;
-    const color = st.pop();
-    state.car.push(color);
-    const packed = state.car.filter((c) => c === color).length === 3;
-    if (packed) state.car = state.car.filter((c) => c !== color);
-    state.peak = Math.max(state.peak, state.car.length);
-    if (state.car.length >= state.slotCount) state.status = "lost";
-    else if (roomEmpty(state)) state.status = "won";
-    return { color, packed };
+    state.hist.push(snap(state));
+    return place(state, st.pop());
+  }
+  function clickTemp(state, k) {
+    if (state.status !== "playing" || k < 0 || k >= state.temp.length) return null;
+    state.hist.push(snap(state));
+    return place(state, state.temp.splice(k, 1)[0]);
+  }
+  var itemOk = (s) => s.status !== "won";
+  function canUndo(s) {
+    return itemOk(s) && s.hist.length > 0;
+  }
+  function useUndo(s) {
+    if (!canUndo(s)) return false;
+    const to = Math.max(0, s.hist.length - 3);
+    const h = s.hist[to];
+    s.stacks = h.stacks.map((x) => x.slice());
+    s.car = h.car.slice();
+    s.temp = h.temp.slice();
+    s.hist.length = to;
+    s.itemUses++;
+    settle(s);
+    return true;
+  }
+  function canMoveOut(s) {
+    return itemOk(s) && s.temp.length === 0 && s.car.length >= 3;
+  }
+  function useMoveOut(s) {
+    if (!canMoveOut(s)) return null;
+    const out = s.car.splice(0, 3);
+    s.temp.push(...out);
+    s.hist.length = 0;
+    s.itemUses++;
+    settle(s);
+    return out;
+  }
+  function canAddSlot(s) {
+    return itemOk(s) && s.slotCount === s.slotBase;
+  }
+  function useAddSlot(s) {
+    if (!canAddSlot(s)) return false;
+    s.slotCount++;
+    s.itemUses++;
+    settle(s);
+    return true;
   }
   function starsOf(state, level) {
     if (state.status !== "won") return 0;
@@ -106,7 +163,7 @@
     if (seen.has(key)) return null;
     seen.add(key);
     for (let si = 0; si < s.stacks.length; si++) {
-      const n = __spreadProps(__spreadValues({}, s), { stacks: s.stacks.map((x) => x.slice()), car: s.car.slice() });
+      const n = cloneState(s);
       if (!clickStack(n, si)) continue;
       const rest = dfs(n, cap, seen);
       if (rest) return [si, ...rest];
@@ -182,7 +239,163 @@
       return s.peak;
     });
     LEVELS2.forEach((L, i) => assert(starsOf(__spreadProps(__spreadValues({}, cloneLevel(L)), { status: "won", peak: peaks[i] }), L) === 3, `${L.name} DFS 解法应 3★ (peak ${peaks[i]} / ${L.star3MaxPeak})`));
+    itemChecks();
     console.log("logic_check OK");
+  }
+  function itemChecks() {
+    const lv = (stacks, slotCount = 7) => cloneLevel({ name: "t", stacks, slotCount });
+    const car = (s) => s.car.join("");
+    const click = (s, ...cols) => cols.forEach((c) => assert(!!clickStack(s, c), "click " + c));
+    const u0 = lv([["红"], ["黄"], ["蓝"]]);
+    assert(!canUndo(u0) && !useUndo(u0) && u0.itemUses === 0, "撤回：没点过 → 不可用、不计次");
+    click(u0, 0);
+    assert(canUndo(u0) && useUndo(u0), "撤回：点过 1 次可用");
+    assert(u0.stacks[0].join() === "红" && u0.car.length === 0 && u0.hist.length === 0 && u0.itemUses === 1, "撤回：不足 3 步 → 回到开局");
+    const u1 = lv([["红"], ["黄"], ["蓝"], ["绿"], ["红", "红"]]);
+    click(u1, 0, 1, 2, 3, 4);
+    useUndo(u1);
+    assert(car(u1) === "红黄", "撤回 3 步：回到第 2 次点击之后，得 " + car(u1));
+    assert(u1.stacks[2].join() === "蓝" && u1.stacks[4].join() === "红,红", "撤回：堆也复原");
+    useUndo(u1);
+    assert(car(u1) === "" && u1.hist.length === 0 && u1.itemUses === 2, "再撤回：不足 3 步回开局");
+    assert(!canUndo(u1), "撤回到头后不可再撤回");
+    const u2 = lv([["红", "红", "红"], ["黄"], ["蓝"], ["绿"]]);
+    click(u2, 0, 0, 0);
+    assert(u2.car.length === 0, "三红打包");
+    click(u2, 1, 2);
+    useUndo(u2);
+    assert(car(u2) === "红红" && u2.stacks[0].length === 1 && u2.stacks[1].length === 1, "撤回连同打包：红红回到车上 " + car(u2));
+    const u3 = lv([["红", "红", "黄", "黄", "蓝", "蓝", "绿"]]);
+    click(u3, 0, 0, 0, 0, 0, 0, 0);
+    assert(u3.status === "lost", "先输");
+    assert(canUndo(u3) && useUndo(u3) && u3.status === "playing" && u3.car.length === 4, "失败后撤回 3 步 → 继续玩，车上 4 件");
+    assert(clickStack(u3, 0) !== null, "撤回后能继续点");
+    const u4 = lv([["红", "黄", "蓝", "绿", "红", "黄"]]);
+    click(u4, 0, 0, 0);
+    useAddSlot(u4);
+    useUndo(u4);
+    assert(u4.slotCount === 8 && u4.itemUses === 2, "撤回不退加的格/不退次数");
+    const w0 = lv([["红"]]);
+    click(w0, 0);
+    assert(w0.status === "won" && !canUndo(w0) && !canMoveOut(w0) && !canAddSlot(w0), "won 后三种道具都不可用");
+    const m0 = lv([["红", "黄", "蓝", "绿", "红"]]);
+    click(m0, 0, 0);
+    assert(!canMoveOut(m0) && useMoveOut(m0) === null && m0.itemUses === 0 && car(m0) === "红绿", "移出：车上不足 3 件 → 不可用，不改局面");
+    click(m0, 0);
+    assert(canMoveOut(m0), "移出：车上刚好 3 件可用");
+    const m1 = lv([["红", "红", "黄", "蓝", "绿", "红", "黄"]]);
+    click(m1, 0, 0, 0, 0, 0);
+    assert(car(m1) === "黄红绿蓝黄", "进车顺序 " + car(m1));
+    const out = useMoveOut(m1);
+    assert(out.join() === "黄,红,绿" && car(m1) === "蓝黄" && m1.temp.join() === "黄,红,绿" && m1.itemUses === 1, "移出最早 3 件（按进车顺序），余下保序");
+    assert(!canMoveOut(m1) && useMoveOut(m1) === null, "暂存区非空 → 不能再移出");
+    assert(TEMP_MAX === 3 && m1.temp.length <= TEMP_MAX, "暂存区上限 3");
+    const mm = lv([["红", "红", "黄", "黄", "蓝", "蓝", "绿"]]);
+    click(mm, 0, 0, 0, 0, 0, 0, 0);
+    assert(mm.status === "lost" && car(mm) === "绿蓝蓝黄黄红红", "先输 " + car(mm));
+    assert(useMoveOut(mm).join() === "绿,蓝,蓝" && mm.status === "playing" && mm.car.length === 4, "失败后移出 → 继续玩");
+    assert(clickStack(mm, 0) === null, "堆已空：点堆无效");
+    assert(mm.status === "playing" && !roomEmpty(mm), "堆空但暂存区没清 → 不算过关");
+    const pk = lv([["紫"]]);
+    pk.car = ["红", "蓝", "蓝"];
+    pk.temp = ["蓝", "黄", "红"];
+    assert(clickTemp(pk, 5) === null && clickTemp(pk, -1) === null, "暂存区下标越界无效");
+    const rp = clickTemp(pk, 0);
+    assert(rp.packed && rp.color === "蓝" && car(pk) === "红" && pk.temp.join() === "黄,红" && pk.hist.length === 1, "放回第 3 个蓝：自动打包；算一次点击 " + car(pk));
+    useUndo(pk);
+    assert(car(pk) === "红蓝蓝" && pk.temp.join() === "蓝,黄,红", "撤回放回的那次点击：件回暂存区");
+    const r1 = clickTemp(mm, 1);
+    assert(r1.color === "蓝" && !r1.packed && car(mm) === "黄黄红红蓝" && mm.temp.join() === "绿,蓝", "放回 1 件（占格）" + car(mm));
+    clickTemp(mm, 1);
+    assert(mm.status === "playing" && mm.car.length === 6, "车 6/7 仍在玩");
+    clickTemp(mm, 0);
+    assert(mm.status === "lost" && mm.car.length === 7 && mm.temp.length === 0, "放回到 7/7 且不凑 3 → 判负");
+    assert(clickTemp(mm, 0) === null, "lost 后不能放回");
+    const t1 = lv([["红", "黄", "蓝"], ["紫"]]);
+    click(t1, 0, 0, 0);
+    useMoveOut(t1);
+    click(t1, 1);
+    assert(roomEmpty(t1) === false && t1.stacks.every((x) => x.length === 0) && t1.temp.join() === "蓝,黄,红" && t1.status === "playing", "堆空+暂存非空 → 不算过关");
+    clickTemp(t1, 0);
+    clickTemp(t1, 0);
+    assert(t1.status === "playing" && t1.temp.length === 1, "暂存没清完 → playing");
+    clickTemp(t1, 0);
+    assert(roomEmpty(t1) && t1.status === "won" && car(t1) === "紫蓝黄红", "暂存清空且堆空 → won（与原规则一致：全清即胜，不要求车上清空）");
+    const p0 = lv([["蓝", "黄", "蓝", "蓝"]], 3);
+    click(p0, 0, 0, 0);
+    assert(p0.status === "lost" && car(p0) === "蓝蓝黄", "3 格车 3/3 判负");
+    assert(canAddSlot(p0) && useAddSlot(p0) && p0.slotCount === 4 && p0.status === "playing" && p0.itemUses === 1, "失败后加一格 → 4 格，继续玩");
+    assert(!canAddSlot(p0) && !useAddSlot(p0) && p0.slotCount === 4 && p0.itemUses === 1, "加一格每局最多一次，不计次");
+    click(p0, 0);
+    assert(p0.status === "won" && car(p0) === "黄", "第 3 个蓝凑满打包 → 车上剩 1 件，堆空 → 过关");
+    assert(starsOf(p0, { name: "t", stacks: [], star3MaxPeak: 9 }) === 2, "加一格 1 次 → 2★");
+    const p1 = lv([["蓝", "红", "黄", "绿"]], 3);
+    click(p1, 0, 0, 0);
+    useAddSlot(p1);
+    click(p1, 0);
+    assert(p1.status === "lost" && p1.car.length === 4 && p1.slotCount === 4, "加一格后 4/4 且不凑 3 → 判负");
+    assert(clickStack(p1, 0) === null && !canAddSlot(p1), "判负后不能再点、不能再加格");
+    assert(canUndo(p1) && useUndo(p1) && p1.slotCount === 4 && p1.itemUses === 2 && p1.status === "playing", "判负后撤回 → 继续玩，格数/次数不退");
+    const a3 = cloneLevel(LEVELS2[5]);
+    useAddSlot(a3);
+    assert(a3.slotCount === 8 && cloneLevel(LEVELS2[5]).slotCount === 7, "加一格只影响本局");
+    const a1 = lv([["红", "黄", "蓝", "绿", "紫", "橙", "青", "粉"]]);
+    click(a1, 0, 0, 0, 0, 0);
+    assert(a1.hist.length === 5, "5 次点击 → 历史 5");
+    const a1out = useMoveOut(a1);
+    assert(a1.hist.length === 0 && a1out.join() === "粉,青,橙" && car(a1) === "紫绿" && a1.temp.join() === "粉,青,橙", "移出清空撤回历史");
+    assert(!canUndo(a1) && !useUndo(a1) && a1.itemUses === 1, "移出后没再点过 → 撤回不可用（不能把移出撤掉）");
+    clickTemp(a1, 0);
+    assert(a1.hist.length === 1 && canUndo(a1), "移出后放回 1 件 → 可撤回");
+    useUndo(a1);
+    assert(car(a1) === "紫绿" && a1.temp.join() === "粉,青,橙" && a1.hist.length === 0 && a1.itemUses === 2, "撤回退到移出之后那一刻（暂存区仍有移出的件）" + car(a1) + "/" + a1.temp.join());
+    assert(!canUndo(a1), "退到移出之后那一刻后不可再撤回");
+    const a2 = lv([["红", "黄", "蓝", "绿", "紫", "橙"], ["青", "粉"]]);
+    click(a2, 0, 0, 0, 0);
+    useMoveOut(a2);
+    const afterOut = JSON.stringify([a2.stacks, a2.car, a2.temp]);
+    click(a2, 0, 0, 1, 1);
+    useUndo(a2);
+    assert(a2.hist.length === 1, "移出后 4 次点击，撤回 3 步 → 历史剩 1");
+    useUndo(a2);
+    assert(JSON.stringify([a2.stacks, a2.car, a2.temp]) === afterOut && a2.hist.length === 0, "再撤回：不足 3 步 → 退回移出之后那一刻");
+    const ax = lv([["红", "黄", "蓝", "绿", "紫", "橙", "青"]]);
+    useAddSlot(ax);
+    click(ax, 0, 0, 0, 0);
+    useMoveOut(ax);
+    assert(ax.slotCount === 8 && ax.hist.length === 0, "移出后加的格保留");
+    const c1 = lv([["红", "黄", "蓝", "绿", "紫", "橙", "青", "粉"]]);
+    assert(!canMoveOut(c1), "C：开局车上 0 件 → 移出不可用");
+    click(c1, 0);
+    click(c1, 0);
+    assert(!canMoveOut(c1), "C：车上 2 件 → 不可用");
+    click(c1, 0);
+    assert(canMoveOut(c1), "C：暂存空 + 车上 3 件 → 可用");
+    useMoveOut(c1);
+    assert(!canMoveOut(c1) && c1.temp.length === 3, "C：暂存区非空 → 不可用");
+    click(c1, 0, 0, 0);
+    assert(c1.car.length >= 3 && c1.temp.length === 3 && !canMoveOut(c1), "C：车上 ≥3 但暂存区非空 → 不可用");
+    const sw = () => lv([["红", "红", "红"], ["黄"]]);
+    const g1 = sw();
+    click(g1, 0);
+    useUndo(g1);
+    click(g1, 0, 0, 0, 1);
+    assert(g1.status === "won" && g1.itemUses === 1 && starsOf(g1, { name: "s", stacks: [], star3MaxPeak: 9 }) === 2, "用 1 次撤回 → 2★");
+    const g2 = sw();
+    useAddSlot(g2);
+    click(g2, 0);
+    useUndo(g2);
+    click(g2, 0, 0, 0, 1);
+    assert(g2.status === "won" && g2.itemUses === 2 && starsOf(g2, { name: "s", stacks: [], star3MaxPeak: 9 }) === 1, "加一格+撤回共 2 次 → 1★");
+    const g3 = lv([["红", "红", "红", "黄", "黄", "黄"]]);
+    click(g3, 0, 0, 0);
+    assert(useMoveOut(g3) === null && g3.itemUses === 0, "不可用的道具不计次数");
+    const g4 = lv([["红", "黄", "蓝"], ["蓝", "黄", "红"], ["黄", "红", "蓝"]]);
+    click(g4, 0, 0, 0, 1, 1, 1);
+    const g5 = lv([["红", "红", "红", "黄", "黄", "黄"]]);
+    click(g5, 0, 0, 0, 0, 0, 0);
+    assert(g5.status === "won" && g5.itemUses === 0 && starsOf(g5, { name: "s", stacks: [], star3MaxPeak: 9 }) === 3, "不用道具、peak ≤ 阈值 → 3★（道具规则不影响原评星）");
+    void g4;
   }
 
   // src/Main.ts
@@ -201,6 +414,15 @@
     L2_BURIED: "上面压着的，要先拿走哦",
     L3_INTRO: "蓝色来啦～先拿最上面的",
     BURIED: "先拿最上面的",
+    ITEMS_INTRO: "从这关起有 3 个小道具：车满了就用～",
+    ITEM_LOSE_HINT: "\n车满啦，用个小道具腾腾位置？",
+    ITEM_AD: "广告看完啦，道具 +1",
+    ITEM_BUSY: "搬工还在路上",
+    ITEM_NO_UNDO: "还没有可撤回的操作",
+    ITEM_NO_OUT_TEMP: "暂存区还有件，先放回车上",
+    ITEM_NO_OUT_CAR: "车上不足 3 件",
+    ITEM_NO_SLOT: "这一关已经加过一格啦",
+    TEMP_HINT: "暂存区的件，点一下放回车上",
     WIN_L1: "过关！\n黄的也打包好，房间清爽啦♪",
     WIN_A: "过关！\n打包完成，房间清爽啦♪",
     WIN_B: "过关！\n全部搬走，今天也整整齐齐～",
@@ -424,6 +646,8 @@
       l1RedClicks = 0;
       buriedHintShown = false;
       if (levelIndex === 2) showBubble(COPY.L3_INTRO, 2500);
+      if (levelIndex === ITEMS_FROM_LEVEL && !packGranted) showBubble(COPY.ITEMS_INTRO, 3500);
+      grantPack();
       buildTruckBody();
       rebuildRoom(true);
       ensureCrew();
@@ -560,10 +784,10 @@
       walk(s);
       root.addChild(s);
     }
-    function makeFurniture(color, dim, freeTop) {
+    function makeFurniture(color, dim, freeTop, cargo2 = false) {
       const root = new Laya.Sprite3D("furn_" + color);
       const k = (dim ? 0.3 : freeTop ? 1.15 : 0.78) * (color === "黄" ? 0.85 : 1);
-      if (freeTop) {
+      if (freeTop && !cargo2) {
         const blob = new Laya.MeshSprite3D(Laya.PrimitiveMesh.createCylinder(CELL * 0.95 / 2 / 1.05, 4e-3, 20));
         const bm = glowMat(0.15, 0.1, 0.08);
         bm.albedoColor = new Laya.Color(0.4, 0.29, 0.22, 1);
@@ -573,6 +797,10 @@
         root.transform.localScale = new Laya.Vector3(1.05, 1.05, 1.05);
       }
       addGlbFurniture(root, color, k, freeTop, dim);
+      if (cargo2) {
+        const o = findNode(root, "outline_shell");
+        if (o) o.active = false;
+      }
       return root;
     }
     const STACK_POS = {
@@ -581,9 +809,16 @@
       5: [[-1.1, -1], [0.2, -1], [1.5, -1], [-0.45, 0.5], [0.85, 0.5]],
       6: [[-1.05, -0.8], [-1.05, 0.45], [0.2, -0.8], [0.2, 0.45], [1.45, -0.8], [1.45, 0.45]]
     };
+    const TEMP_POS = [[2.45, -0.9], [2.45, 0.05], [2.45, 1]];
+    const TEMP_S = 0.62;
+    let tempMeshes = [];
     function stackLocalPos(si) {
       var _a;
       const n = LEVELS2[levelIndex].stacks.length;
+      if (si >= n) {
+        const t = TEMP_POS[si - n];
+        return { x: t[0], z: t[1] };
+      }
       const p = (_a = STACK_POS[n]) == null ? void 0 : _a[si];
       if (p) return { x: p[0], z: p[1] };
       const span = n * (CELL + GAP) - GAP;
@@ -594,6 +829,7 @@
     const FOOT_R = { 红: 0.55, 黄: 0.49, 蓝: 0.43, 绿: 0.45 };
     function footR(si) {
       var _a, _b;
+      if (si >= state.stacks.length) return 0.45;
       return (_b = FOOT_R[(_a = state.stacks[si]) == null ? void 0 : _a[0]]) != null ? _b : 0.55;
     }
     function stackWorldPos(si) {
@@ -606,14 +842,20 @@
     const WALL = 0.22;
     const DIV = 0.1;
     const CARGO_S = 0.5;
-    const truckInner = () => state.slotCount * BAY_W / 2;
+    const TRUCK_N = 7;
+    const truckInner = () => TRUCK_N * BAY_W / 2;
     const truckHalf = () => truckInner() - DIV / 2 + WALL;
     function bayWorldPos(i) {
-      const n = state.slotCount;
+      const n = TRUCK_N;
+      if (i >= n && slot7) {
+        const p = slot7.transform.position;
+        return new Laya.Vector3(p.x, p.y + 0.5 * (i - n), p.z);
+      }
       const k = Math.min(i, n - 1);
       return new Laya.Vector3((k - (n - 1) / 2) * BAY_W, BAY_Y + (i >= n ? 0.5 * (i - n + 1) : 0), BAY_Z);
     }
     let truckSlots = [];
+    let tailgate = null, slot7 = null;
     function buildTruckBody() {
       clearChildren(truckRoot);
       const t = GLB_SCENE.truck.create();
@@ -622,11 +864,16 @@
       t.transform.localPosition = new Laya.Vector3(0, 0, 3.1);
       const shell = findNode(t, "outline_shell");
       if (shell) shell.active = false;
+      tailgate = findNode(t, "tailgate_ext");
+      slot7 = findNode(t, "slot_7");
+      if (!tailgate || !slot7) throw new Error("truck.glb 缺 tailgate_ext / slot_7");
+      tailgate.active = false;
       truckRoot.addChild(t);
       truckSlots = [];
-      for (let i = 0; i < state.slotCount; i++) {
+      if (state.slotBase > TRUCK_N) throw new Error(`本关车格 ${state.slotBase} > 货车 glb ${TRUCK_N} 格`);
+      for (let i = 0; i < TRUCK_N; i++) {
         const sl = findNode(t, `slot_${i}`);
-        if (!sl) throw new Error(`truck.glb 缺 slot_${i}（slotCount ${state.slotCount}）`);
+        if (!sl) throw new Error(`truck.glb 缺 slot_${i}`);
         truckSlots.push(sl);
       }
       let worst = 0;
@@ -638,12 +885,13 @@
       if (worst > 0.01) throw new Error("truck.glb slot 与 bayWorldPos 不一致");
     }
     function bayParent(i) {
+      if (i >= TRUCK_N && slot7) return slot7;
       return truckSlots[Math.min(i, truckSlots.length - 1)];
     }
-    const bayLift = (i) => i >= state.slotCount ? 0.5 * (i - state.slotCount + 1) : 0;
+    const bayLift = (i) => i > TRUCK_N ? 0.5 * (i - TRUCK_N) : 0;
     function logBayAlign(i) {
       const e = cargo[i];
-      if (!(e == null ? void 0 : e.mesh) || e.mesh.destroyed || i >= state.slotCount) return;
+      if (!(e == null ? void 0 : e.mesh) || e.mesh.destroyed || i > TRUCK_N) return;
       const b = bayWorldPos(i);
       const sp = bayParent(i).transform.position;
       const v = e.mesh.transform.position;
@@ -688,14 +936,17 @@
         Laya.Tween.create(tr).to("localPositionX", 0).to("localPositionY", y).to("localPositionZ", 0).duration(200 * SLOW).then(() => gen === animGen && logBayAlign(cargo.indexOf(e)));
       });
     }
-    function land(e) {
-      const i = cargo.indexOf(e);
-      if (i < 0 || e.mesh) return;
-      const m = makeFurniture(e.c, false, false);
+    function mountCargo(e, i) {
+      const m = makeFurniture(e.c, false, true, true);
       m.transform.localScale = new Laya.Vector3(CARGO_S, CARGO_S, CARGO_S);
       m.transform.localPosition = new Laya.Vector3(0, bayLift(i), 0);
       bayParent(i).addChild(m);
       e.mesh = m;
+    }
+    function land(e) {
+      const i = cargo.indexOf(e);
+      if (i < 0 || e.mesh) return;
+      mountCargo(e, i);
       logBayAlign(i);
       tryPack(e.pack);
       renderUI();
@@ -761,6 +1012,7 @@
     function rebuildRoom(_hard) {
       clearChildren(roomRoot);
       stackMeshes = [];
+      tempMeshes = [];
       const stacks = state.stacks;
       const lv = LEVELS2[levelIndex];
       const allClear = roomEmpty(state);
@@ -784,9 +1036,6 @@
           boxPart(roomRoot, CELL * 1.55, 0.012, CELL * 1.55, x, 4e-3, z, glowMat(1, 0.93, 0.72));
           boxPart(roomRoot, CELL * 1.2, 0.02, CELL * 1.2, x, 0.012, z, glowMat(1, 0.98, 0.86));
           boxPart(roomRoot, CELL * 0.9, 0.03, CELL * 0.9, x, 0.022, z, glowMat(1, 1, 0.97));
-        } else {
-          boxPart(roomRoot, CELL * 1.12, 0.012, CELL * 1.12, x, 4e-3, z, glowMat(0.95, 0.84, 0.62));
-          boxPart(roomRoot, CELL * 0.96, 0.024, CELL * 0.96, x, 0.012, z, glowMat(0.99, 0.93, 0.76));
         }
       });
       stacks.forEach((stack, si) => {
@@ -802,6 +1051,19 @@
         });
         stackMeshes.push(col);
       });
+      if (levelIndex >= ITEMS_FROM_LEVEL) {
+        TEMP_POS.forEach(([x, z]) => {
+          boxPart(roomRoot, 0.8, 0.012, 0.8, x, 4e-3, z, glowMat(1, 0.93, 0.76));
+          boxPart(roomRoot, 0.68, 0.02, 0.68, x, 0.012, z, glowMat(0.62, 0.46, 0.34));
+        });
+        state.temp.forEach((c, k) => {
+          const furn = makeFurniture(c, false, true);
+          furn.transform.localScale = new Laya.Vector3(TEMP_S, TEMP_S, TEMP_S);
+          furn.transform.localPosition = new Laya.Vector3(TEMP_POS[k][0], 0.02, TEMP_POS[k][1]);
+          roomRoot.addChild(furn);
+          tempMeshes.push(furn);
+        });
+      }
       const maxH = Math.max(...lv.stacks.map((s) => s.length), 1);
       camBaseSize = Math.max(9.6, 7.6 + lv.stacks.length * 0.28 + maxH * 0.42);
       towerTops = lv.stacks.map((st, si) => {
@@ -1058,8 +1320,10 @@
     function onStackClick(si, bi) {
       var _a, _b;
       if (state.status !== "playing") return;
+      const nS = state.stacks.length;
+      const isTemp = si >= nS;
       const st = state.stacks[si];
-      if (!st || bi !== st.length - 1) {
+      if (!isTemp && (!st || bi !== st.length - 1)) {
         console.log("RR_BURIED", si, bi);
         if (levelIndex === 1 && !buriedHintShown) {
           buriedHintShown = true;
@@ -1075,8 +1339,8 @@
         renderUI();
         return;
       }
-      const mesh = (_a = stackMeshes[si]) == null ? void 0 : _a[bi];
-      const r = clickStack(state, si, bi);
+      const mesh = isTemp ? tempMeshes[si - nS] : (_a = stackMeshes[si]) == null ? void 0 : _a[bi];
+      const r = isTemp ? clickTemp(state, si - nS) : clickStack(state, si, bi);
       if (!r) return;
       const e = { c: r.color, mesh: null, pack: 0 };
       cargo.push(e);
@@ -1085,17 +1349,17 @@
         cargo.filter((x) => x.c === r.color && !x.pack).forEach((x) => x.pack = e.pack);
       }
       if (levelIndex === 0 && r.color === "红") l1RedClicks++;
-      console.log("RR_CLICK", si, r.color, r.packed ? "PACK" : "-", `car ${state.car.length}/${state.slotCount}`, state.status);
+      console.log(isTemp ? "RR_CLICK_TEMP" : "RR_CLICK", si, r.color, r.packed ? "PACK" : "-", `car ${state.car.length}/${state.slotCount}`, state.status);
       if (state.status === "lost") {
         lostAt = Date.now();
         const gen = animGen;
-        Laya.timer.once(2500, null, () => gen === animGen && renderUI());
+        Laya.timer.once(8e3, null, () => gen === animGen && renderUI());
       }
       crewBusyFlags[moverIdx] = true;
       logCrew();
       if (mesh) heldMeshes.add(mesh);
       rebuildRoom(true);
-      const top = (_b = stackMeshes[si]) == null ? void 0 : _b[st.length - 1];
+      const top = isTemp ? null : (_b = stackMeshes[si]) == null ? void 0 : _b[st.length - 1];
       if (top) pulseTop(top);
       if (flashCells.length) {
         flashCells.forEach((i) => spawnClearFx(i));
@@ -1114,10 +1378,11 @@
     const _pv = new Laya.Vector4();
     function itemScreen(si, bi) {
       var _a, _b;
-      const m = (_a = stackMeshes[si]) == null ? void 0 : _a[bi];
+      const nS = state.stacks.length;
+      const m = si >= nS ? tempMeshes[si - nS] : (_a = stackMeshes[si]) == null ? void 0 : _a[bi];
       if (!m || m.destroyed) return null;
       const p = m.transform.position.clone();
-      p.y += ((_b = FURN_TOP[state.stacks[si][bi]]) != null ? _b : 0.6) * 0.5;
+      p.y += ((_b = FURN_TOP[si >= nS ? state.temp[si - nS] : state.stacks[si][bi]]) != null ? _b : 0.6) * (si >= nS ? TEMP_S : 1) * 0.5;
       camera.worldToViewportPoint(p, _pv);
       return _pv.clone();
     }
@@ -1133,11 +1398,175 @@
           best = [si, bi];
         }
       }));
+      state.temp.forEach((_, k) => {
+        const si = state.stacks.length + k;
+        const v = itemScreen(si, 0);
+        const d = v ? Math.hypot(v.x - x, v.y - y) : Infinity;
+        if (d < bd) {
+          bd = d;
+          best = [si, 0];
+        }
+      });
       return best;
     }
     function flash(msg, ms) {
       flashMsg = msg;
       flashUntil = Date.now() + ms;
+    }
+    const ITEM_KINDS = ["undo", "out", "slot"];
+    const ITEM_LABEL = { undo: "撤回", out: "移出", slot: "+1格" };
+    const inv = { undo: 0, out: 0, slot: 0 };
+    const ITEM_SAVE_KEY = "ruanruan_items_v1";
+    let packGranted = false;
+    try {
+      const j = JSON.parse(Laya.LocalStorage.getItem(ITEM_SAVE_KEY) || "null");
+      if (j == null ? void 0 : j.granted) {
+        packGranted = true;
+        for (const k of ITEM_KINDS) inv[k] = Math.max(0, j[k] | 0);
+      }
+    } catch (e) {
+    }
+    function saveItems() {
+      try {
+        Laya.LocalStorage.setItem(ITEM_SAVE_KEY, JSON.stringify(__spreadValues({ granted: packGranted }, inv)));
+      } catch (e) {
+      }
+    }
+    function grantPack() {
+      if (packGranted || levelIndex < ITEMS_FROM_LEVEL) return;
+      packGranted = true;
+      inv.undo = inv.out = inv.slot = 1;
+      saveItems();
+      console.log("RR_PACK_GRANT", JSON.stringify(inv));
+    }
+    const itemsShown = () => levelIndex >= ITEMS_FROM_LEVEL && state.status !== "won";
+    function itemWhy(k) {
+      if (state.status === "won") return "won";
+      if (crewBusyAny() || packing > 0) return COPY.ITEM_BUSY;
+      if (k === "undo") return canUndo(state) ? "" : COPY.ITEM_NO_UNDO;
+      if (k === "slot") return canAddSlot(state) ? "" : COPY.ITEM_NO_SLOT;
+      if (state.temp.length > 0) return COPY.ITEM_NO_OUT_TEMP;
+      return canMoveOut(state) ? "" : COPY.ITEM_NO_OUT_CAR;
+    }
+    const IW = 150, IH = 78;
+    const itemBtns = {};
+    for (const k of ITEM_KINDS) {
+      const sp = new Laya.Sprite();
+      sp.mouseEnabled = true;
+      sp.size(IW, IH);
+      const label = makeText(ITEM_LABEL[k], 28, "#1a2e22");
+      label.width = IW;
+      label.y = 8;
+      label.bold = true;
+      const sub = makeText("", 20, "#1a2e22");
+      sub.width = IW;
+      sub.y = 46;
+      sp.addChild(label);
+      sp.addChild(sub);
+      sp.on(Laya.Event.CLICK, sp, () => tapItem(k));
+      ui.addChild(sp);
+      itemBtns[k] = { sp, label, sub };
+    }
+    function redrawItems() {
+      const show = itemsShown();
+      ITEM_KINDS.forEach((k, i) => {
+        const b = itemBtns[k];
+        b.sp.visible = show;
+        b.sp.x = 24 + i * (IW + 12);
+        b.sp.y = H() - 100;
+        if (!show) return;
+        const ad = inv[k] <= 0;
+        const usable = !itemWhy(k);
+        const g = b.sp.graphics;
+        g.clear();
+        const fill2 = ad ? "#e9b44c" : usable ? "#7fb392" : "#6b7480";
+        g.drawRoundRect(0, 0, IW, IH, 24, 24, 24, 24, fill2, "#ffffff", 3);
+        if (state.status === "lost" && k === "out" && usable && !ad) g.drawRoundRect(-5, -5, IW + 10, IH + 10, 28, 28, 28, 28, null, "#ffd56a", 5);
+        b.label.color = usable || ad ? "#1a2e22" : "#d5dbe2";
+        b.sub.color = b.label.color;
+        b.sub.text = ad ? "▶ 广告 +1" : `×${inv[k]}`;
+        ui.setChildIndex(b.sp, ui.numChildren - 1);
+      });
+    }
+    function tapItem(k) {
+      if (!itemsShown()) return;
+      if (inv[k] <= 0) {
+        inv[k]++;
+        saveItems();
+        console.log("RR_AD", k, JSON.stringify(inv));
+        flash(COPY.ITEM_AD, 1e3);
+        renderUI();
+        return;
+      }
+      const why = itemWhy(k);
+      if (why) {
+        flash(why, 1100);
+        renderUI();
+        return;
+      }
+      inv[k]--;
+      saveItems();
+      console.log("RR_ITEM", k, "before", JSON.stringify({ car: state.car, temp: state.temp, slots: state.slotCount, st: state.status }));
+      if (k === "undo") doUndo();
+      else if (k === "out") doMoveOut();
+      else doAddSlot();
+      console.log("RR_ITEM_DONE", k, JSON.stringify({ car: state.car, temp: state.temp, slots: state.slotCount, st: state.status, uses: state.itemUses, inv }));
+    }
+    function afterItem() {
+      renderUI._endLogged = "";
+      renderUI._lastFill = -1;
+      renderUI();
+    }
+    function doUndo() {
+      const old = cargo;
+      abortAnims();
+      for (const e of old) if (e.mesh && !e.mesh.destroyed) {
+        e.mesh.removeSelf();
+        e.mesh.destroy();
+      }
+      useUndo(state);
+      state.stacks.forEach((st, si) => {
+        if (st.length) cleaned[si] = false;
+      });
+      flashCells = [];
+      cargo = state.car.map((c) => ({ c, mesh: null, pack: 0 }));
+      cargo.forEach((e, i) => mountCargo(e, i));
+      ensureCrew();
+      rebuildRoom(true);
+      afterItem();
+    }
+    function doMoveOut() {
+      useMoveOut(state);
+      const gone = cargo.splice(0, 3);
+      const gen = animGen;
+      const nS = state.stacks.length;
+      gone.forEach((e, k) => {
+        const m = e.mesh;
+        if (!m || m.destroyed) return;
+        const tr = m.transform;
+        const w = tr.position.clone();
+        Laya.Tween.killAll(tr, false);
+        m.removeSelf();
+        flyRoot.addChild(m);
+        tr.position = w;
+        const p = stackWorldPos(nS + k);
+        Laya.Tween.create(tr).to("localPositionX", p.x).to("localPositionY", 0.1).to("localPositionZ", p.z).to("localScaleX", TEMP_S).to("localScaleY", TEMP_S).to("localScaleZ", TEMP_S).duration(380 * SLOW).then(() => {
+          if (!m.destroyed) {
+            m.removeSelf();
+            m.destroy();
+          }
+          if (k === 2 && gen === animGen) rebuildRoom(true);
+        });
+      });
+      placeCargo();
+      flash(COPY.TEMP_HINT, 2200);
+      afterItem();
+    }
+    function doAddSlot() {
+      useAddSlot(state);
+      if (tailgate) tailgate.active = true;
+      flash(`车厢 +1 格，现在 ${state.slotCount} 格`, 1400);
+      afterItem();
     }
     const VIEW_TOP = 130;
     const BOTTOM_BAR = 200;
@@ -1160,7 +1589,7 @@
       }
       if (levelIndex === 0) {
         const reds = Math.min(3, l1RedClicks);
-        bubbleTx.text = `${COPY.L1_STEP[l1RedPacked ? 2 : reds >= 1 ? 1 : 0]}  ${reds}/3`;
+        bubbleTx.text = `${COPY.L1_STEP[l1RedPacked ? 2 : reds >= 1 ? 1 : 0]}  已收 ${reds}/3 件同款`;
         bubble.visible = true;
         bubbleUntil = 0;
       } else if (bubbleUntil && Date.now() >= bubbleUntil) bubble.visible = false;
@@ -1226,22 +1655,23 @@
       status.visible = state.status === "playing";
       status.width = w;
       status.y = Math.floor(viewBottom()) + 14;
-      const endReady = state.status === "won" ? !crewBusyAny() && packing === 0 : state.status === "lost" ? cargo.every((e) => e.mesh) || Date.now() - lostAt >= 2500 : false;
+      const endReady = state.status === "won" ? !crewBusyAny() && packing === 0 : state.status === "lost" ? cargo.every((e) => e.mesh) || Date.now() - lostAt >= 8e3 : false;
       btnNext.visible = levelIndex < LEVELS2.length - 1 && state.status === "won" && endReady;
       btnRestart.visible = !btnNext.visible && !(levelIndex === 0 && state.status === "playing" && !l1EverLost) && (state.status === "playing" || endReady);
-      btnRestart.x = w / 2 - 105;
+      btnRestart.x = itemsShown() ? 24 + 3 * (IW + 12) : w / 2 - 105;
       btnRestart.y = h - 100;
       btnNext.x = w / 2 - 105;
       btnNext.y = h - 100;
+      redrawItems();
       ui.setChildIndex(btnRestart, ui.numChildren - 1);
       ui.setChildIndex(btnNext, ui.numChildren - 1);
       banner.visible = endReady;
       banner.mouseEnabled = false;
       if (state.status === "won") banner.text = WIN_COPY[levelIndex];
-      else if (state.status === "lost") banner.text = LOSE_COPY[levelIndex];
+      else if (state.status === "lost") banner.text = LOSE_COPY[levelIndex] + (levelIndex >= ITEMS_FROM_LEVEL ? COPY.ITEM_LOSE_HINT : "");
       banner.width = w;
       banner.y = Math.floor(h * 0.3);
-      banner.color = state.status === "lost" ? "#ff6b6b" : "#2ecc71";
+      banner.color = state.status === "lost" ? "#fff1e6" : "#2ecc71";
       banner.stroke = 6;
       banner.strokeColor = "#111111";
       if (endReady) {
@@ -1259,7 +1689,7 @@
           );
         }
       } else renderUI._endLogged = "";
-      ui.setChildIndex(overlay, ui.getChildIndex(banner));
+      ui.setChildIndex(overlay, Math.max(0, ui.getChildIndex(banner) - 1));
       layoutBubble(w);
       ui.setChildIndex(bubble, ui.numChildren - 1);
     }
@@ -1443,10 +1873,37 @@
       })),
       state: () => JSON.parse(JSON.stringify(state)),
       cargo: () => cargo.map((e) => [e.c, !!e.mesh, e.pack]),
+      inv: () => __spreadValues({}, inv),
+      temps: () => state.temp.map((c, k) => {
+        const v = itemScreen(state.stacks.length + k, 0);
+        return v && { si: state.stacks.length + k, c, x: Math.round(v.x), y: Math.round(v.y) };
+      }),
       cam: () => [camYaw, camPitch, camZoom, camera.orthographicVerticalSize],
       level: () => levelIndex,
       stage: () => [W(), H()]
     };
+    if (new URLSearchParams(location.search).get("fps") === "1") {
+      const ft = makeText("", 26, "#ffffff");
+      ft.stroke = 4;
+      ft.strokeColor = "#000000";
+      ft.align = "left";
+      ft.width = 220;
+      ft.x = 16;
+      ft.y = 136;
+      ui.addChild(ft);
+      let frames = 0, t0 = Date.now();
+      Laya.timer.frameLoop(1, null, () => {
+        frames++;
+        const dt = Date.now() - t0;
+        if (dt >= 500) {
+          ft.text = `FPS ${Math.round(frames * 1e3 / dt)}`;
+          frames = 0;
+          t0 = Date.now();
+        }
+      });
+    }
+    grantPack();
+    console.log("RR_ITEM_SAVE", JSON.stringify(__spreadValues({ granted: packGranted }, inv)));
     buildTruckBody();
     rebuildRoom(true);
     ensureCrew();
