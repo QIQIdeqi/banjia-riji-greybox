@@ -464,7 +464,8 @@
   function paint(g, key, tint, placeholder) {
     const s = L.sprites[key];
     const t = TEX[key];
-    if (t) g.drawTexture(t, -s.anchor[0], -s.anchor[1], t.width / L.texScale, t.height / L.texScale, null, 1, tint);
+    const k = key.startsWith("furn_") ? L.furnScale : 1;
+    if (t) g.drawTexture(t, -s.anchor[0] * k, -s.anchor[1] * k, t.width / L.texScale * k, t.height / L.texScale * k, null, 1, tint);
     else placeholder(s.size[0], s.size[1], s.anchor[0], s.anchor[1]);
   }
   function isoBox(g, w, hv, hex, tint) {
@@ -540,6 +541,7 @@
         g.drawLine(p[0], p[1], q[0], q[1], "#b8885a", 1);
       }
     });
+    if (TEX.room) room.pos(L.origin[0], L.origin[1]);
     room.zOrder = -1e6;
     world.addChild(room);
     const truck = new Laya.Sprite();
@@ -551,6 +553,10 @@
       for (const x of [-250, -150, 150, 250]) g.drawCircle(x, -18, 20, "#33363b", "#111", 2);
     });
     add(truck, TRUCK[0], TRUCK[1]);
+    const tailgate = new Laya.Sprite();
+    if (TEX.truck_tailgate) tailgate.graphics.drawTexture(TEX.truck_tailgate, -L.sprites.truck.anchor[0], -L.sprites.truck.anchor[1], TEX.truck_tailgate.width / L.texScale, TEX.truck_tailgate.height / L.texScale);
+    tailgate.visible = false;
+    add(tailgate, TRUCK[0], TRUCK[1]);
     const slotXY = (i) => {
       const s = L.truck.slots, k = Math.min(i, s.length - 1);
       return [TRUCK[0] + s[k][0], TRUCK[1] + s[k][1] - (i - k) * 40];
@@ -565,7 +571,7 @@
     }
     const stackH = (c) => {
       var _a;
-      return L.sprites["furn_" + ((_a = KEY[c]) != null ? _a : "red")].stackH;
+      return L.sprites["furn_" + ((_a = KEY[c]) != null ? _a : "red")].stackH * L.furnScale;
     };
     function itemXY(si, bi) {
       const [x, y] = iso(...stackGrid(si));
@@ -1060,7 +1066,7 @@
       if (!sp || sp.destroyed || held.has(sp)) return null;
       const c = si >= nS ? state.temp[si - nS] : state.stacks[si][bi];
       const s = L.sprites["furn_" + ((_b = KEY[c]) != null ? _b : "red")];
-      const p = world.localToGlobal(new Laya.Point(sp.x, sp.y - s.size[1] * 0.45 * sp.scaleY), true);
+      const p = world.localToGlobal(new Laya.Point(sp.x, sp.y - s.size[1] * L.furnScale * 0.45 * sp.scaleY), true);
       return [p.x, p.y];
     }
     function pickAt(x, y) {
@@ -1112,6 +1118,7 @@
       ruleTx.y = 114;
       status.text = COPY.STATUS_TRUCK(state.car.length, state.slotCount) + (flashMsg && Date.now() < flashUntil ? " · " + flashMsg : "");
       status.visible = state.status === "playing";
+      tailgate.visible = state.slotCount > 7;
       status.width = w;
       status.y = h - ITEM_BAR - 46;
       itemBar.graphics.clear();
