@@ -464,7 +464,7 @@
   function paint(g, key, tint, placeholder) {
     const s = L.sprites[key];
     const t = TEX[key];
-    if (t) g.drawTexture(t, -s.anchor[0], -s.anchor[1], t.width, t.height, null, 1, tint);
+    if (t) g.drawTexture(t, -s.anchor[0], -s.anchor[1], t.width / L.texScale, t.height / L.texScale, null, 1, tint);
     else placeholder(s.size[0], s.size[1], s.anchor[0], s.anchor[1]);
   }
   function isoBox(g, w, hv, hex, tint) {
@@ -575,31 +575,48 @@
     }
     const MS = L.sprites.mover;
     const LOOP = { idle: true, walk: true, carry_walk: true, lift: false, drop: false };
+    const setOf = (dir) => dir === "up" ? __spreadProps(__spreadValues({}, MS), { scale: 1 }) : __spreadProps(__spreadValues({}, MS.down), { scale: MS.down.scale });
     const frameCache = {};
-    function moverFrames(anim) {
-      const t = TEX["mover_" + anim];
+    function moverFrames(dir, anim) {
+      const key = "mover_" + anim + "_" + dir;
+      const t = TEX[key];
       if (!t) return null;
-      if (!frameCache[anim]) {
-        const fw = MS.size[0], n = Math.max(1, Math.round(t.width / fw));
-        frameCache[anim] = Array.from({ length: n }, (_, i) => Laya.Texture.create(t, i * fw, 0, fw, t.height));
+      if (!frameCache[key]) {
+        const fw = setOf(dir).size[0] * L.texScale, n = Math.max(1, Math.round(t.width / fw));
+        frameCache[key] = Array.from({ length: n }, (_, i) => Laya.Texture.create(t, i * fw, 0, fw, t.height));
       }
-      return frameCache[anim];
+      return frameCache[key];
     }
-    const nFrames = (anim) => {
+    const nFrames = (m, anim) => {
       var _a, _b;
-      return (_b = (_a = moverFrames(anim)) == null ? void 0 : _a.length) != null ? _b : MS.placeholderFrames[anim];
+      return (_b = (_a = moverFrames(m.dir, anim)) == null ? void 0 : _a.length) != null ? _b : MS.placeholderFrames[anim];
     };
+    function handLocal(m) {
+      var _a, _b, _c;
+      const c = setOf(m.dir), h = (_c = (_b = (_a = c.handFrames) == null ? void 0 : _a[m.anim]) == null ? void 0 : _b[m.f]) != null ? _c : c.hand;
+      return [h[0] * c.scale, h[1] * c.scale];
+    }
+    const carried = (m) => m.sp.numChildren > 1 ? m.sp.getChildAt(m.sp.getChildIndex(m.body) === 0 ? 1 : 0) : null;
+    function syncHand(m) {
+      const f = carried(m);
+      if (!f) return;
+      m.sp.setChildIndex(f, m.dir === "up" ? 0 : 1);
+      const [x, y] = handLocal(m);
+      f.pos(x, y);
+      f.scaleX = L.handScale * m.sp.scaleX;
+    }
     function drawMover(m) {
       const g = m.body.graphics;
       g.clear();
-      const fr = moverFrames(m.anim);
+      const fr = moverFrames(m.dir, m.anim);
       if (fr) {
-        g.drawTexture(fr[m.f], -MS.anchor[0], -MS.anchor[1]);
+        const c = setOf(m.dir);
+        g.drawTexture(fr[m.f], -c.anchor[0] * c.scale, -c.anchor[1] * c.scale, c.size[0] * c.scale, c.size[1] * c.scale);
         return;
       }
       const walk = m.anim === "walk" || m.anim === "carry_walk";
       const leg = walk ? m.f % 2 ? 7 : -7 : 0;
-      const n = nFrames(m.anim);
+      const n = nFrames(m, m.anim);
       const armUp = m.anim === "carry_walk" ? 1 : m.anim === "lift" ? m.f / (n - 1) : m.anim === "drop" ? 1 - m.f / (n - 1) : 0;
       const bob = m.anim === "idle" && m.f % 2 ? 2 : 0;
       g.drawRect(-14 + leg, -36, 11, 36, "#3b3150", null, 0);
@@ -608,25 +625,35 @@
       g.drawCircle(0, -104 + bob, 15, "#f3d2b3", "#2c2140", 2);
       g.drawRect(8, -84 + bob - armUp * 14, 26 + armUp * 4, 10, "#f3d2b3", "#2c2140", 1);
     }
+    function setDir(m, dir) {
+      if (m.dir === dir) return;
+      m.dir = dir;
+      drawMover(m);
+      syncHand(m);
+    }
     function play(m, anim) {
       if (m.anim === anim && LOOP[anim]) return;
       m.anim = anim;
       m.t = 0;
       m.f = 0;
       drawMover(m);
+      syncHand(m);
     }
     const crew = [];
     const homeXY = (i) => [TRUCK[0] + L.truck.homes[i][0], TRUCK[1] + L.truck.homes[i][1]];
     for (let i = 0; i < 4; i++) {
       const sp = new Laya.Sprite(), body = new Laya.Sprite();
       sp.addChild(body);
-      const m = { sp, body, anim: "", t: 0, f: 0, busy: false };
+      const m = { sp, body, anim: "", t: 0, f: 0, busy: false, dir: "down" };
       crew.push(m);
       add(sp, ...homeXY(i), 5);
       play(m, "idle");
     }
     const face = (m, x) => {
-      if (Math.abs(x - m.sp.x) > 1) m.sp.scaleX = x > m.sp.x ? 1 : -1;
+      if (Math.abs(x - m.sp.x) > 1) {
+        m.sp.scaleX = x > m.sp.x ? 1 : -1;
+        syncHand(m);
+      }
     };
     let crewLogged = -1;
     const logCrew = () => {
@@ -638,11 +665,13 @@
     };
     function idleCrew() {
       crew.forEach((m, i) => {
+        var _a;
         if (m.busy) return;
         Laya.Tween.killAll(m.sp);
         m.sp.pos(...homeXY(i));
         m.sp.scaleX = m.sp.x < 375 ? 1 : -1;
-        for (let k = m.sp.numChildren - 1; k > 0; k--) m.sp.getChildAt(k).destroy();
+        (_a = carried(m)) == null ? void 0 : _a.destroy();
+        m.dir = "down";
         play(m, "idle");
       });
     }
@@ -650,18 +679,20 @@
       const dt = Laya.timer.delta;
       for (const m of crew) {
         m.t += dt;
-        const n = nFrames(m.anim);
+        const n = nFrames(m, m.anim);
         const raw = Math.floor(m.t * MS.fps[m.anim] / 1e3);
         const f = LOOP[m.anim] ? raw % n : Math.min(n - 1, raw);
         if (f !== m.f) {
           m.f = f;
           drawMover(m);
+          syncHand(m);
         }
         depth(m.sp, 5);
       }
     });
     function walkTo(m, [x, y], ms, then) {
       face(m, x);
+      if (Math.abs(y - m.sp.y) > 1) setDir(m, y < m.sp.y ? "up" : "down");
       play(m, m.sp.numChildren > 1 ? "carry_walk" : "walk");
       const gen = animGen;
       Laya.Tween.create(m.sp).to("x", x).to("y", y).duration(ms * SLOW).then(() => gen === animGen && then());
@@ -736,7 +767,7 @@
       const tag = TEX.packbox_tag;
       const col = (_a = MAIN_HEX[c]) != null ? _a : "#ffffff";
       const s = L.sprites.packbox;
-      if (tag) sp.graphics.drawTexture(tag, -s.anchor[0], -s.anchor[1], tag.width, tag.height, null, 1, col);
+      if (tag) sp.graphics.drawTexture(tag, -s.anchor[0], -s.anchor[1], tag.width / L.texScale, tag.height / L.texScale, null, 1, col);
       else {
         const a = s.size[0] / 2, hv = s.stackH;
         sp.graphics.drawPoly(0, 0, [-a, -hv * 0.55, 0, a / 2 - hv * 0.55, 0, a / 2 - hv * 0.3, -a, -hv * 0.3], mulHex("#ffffff", col), null, 0);
@@ -805,6 +836,7 @@
       };
       const finish = () => {
         m.busy = false;
+        setDir(m, "down");
         play(m, "idle");
         m.sp.scaleX = m.sp.x < 375 ? 1 : -1;
         logCrew();
@@ -824,6 +856,7 @@
       walkTo(m, door, 180, () => walkTo(m, at(ahead), 220, arrive));
       const pickup = () => {
         face(m, iso(sx, sy)[0]);
+        setDir(m, "up");
         play(m, "lift");
         Laya.timer.once(200 * SLOW, null, () => {
           if (!live()) return;
@@ -835,9 +868,8 @@
             sp.filters = null;
             sp.zOrder = 0;
             m.sp.addChild(sp);
-            sp.pos(MS.hand[0], MS.hand[1]);
-            const k = L.handScale;
-            sp.scale(k, k);
+            sp.scaleY = L.handScale;
+            syncHand(m);
           }
           Laya.timer.once(175 * SLOW, null, () => {
             if (!live()) return;
@@ -847,6 +879,7 @@
               const bay = () => slotXY(Math.max(0, cargo.indexOf(e)));
               walkTo(m, [bay()[0], TRUCK[1] + L.truck.dropDy], 220, () => {
                 face(m, bay()[0] + 1);
+                setDir(m, "down");
                 play(m, "drop");
                 Laya.timer.once(165 * SLOW, null, () => {
                   if (!live()) return;
@@ -856,8 +889,9 @@
                     walkTo(m, homeXY(mi), 240, finish);
                   };
                   if (!sp || sp.destroyed) return done();
-                  const hx = m.sp.x + MS.hand[0] * m.sp.scaleX, hy = m.sp.y + MS.hand[1];
+                  const hl = handLocal(m), hx = m.sp.x + hl[0] * m.sp.scaleX, hy = m.sp.y + hl[1];
                   sp.removeSelf();
+                  sp.scale(L.handScale, L.handScale);
                   add(sp, hx, hy);
                   sp.zOrder = CARGO_Z + 1;
                   const [bx, by] = bay();
@@ -1188,7 +1222,8 @@
       cargo: () => cargo.map((e) => [e.c, !!e.sp, e.pack]),
       level: () => levelIndex,
       stage: () => [W(), H()],
-      zoom: (z) => z ? setZoom(z) : zoom
+      zoom: (z) => z ? setZoom(z) : zoom,
+      movers: () => crew.map((m) => ({ dir: m.dir, anim: m.anim, f: m.f, x: Math.round(m.sp.x), y: Math.round(m.sp.y), sx: m.sp.scaleX, kids: m.sp.numChildren, carryIdx: m.sp.numChildren > 1 ? m.sp.getChildIndex(m.body) === 0 ? 1 : 0 : -1 }))
     };
     if (new URLSearchParams(location.search).get("fps") === "1") {
       const ft = makeText("", 26, "#ffffff");
